@@ -1,0 +1,99 @@
+import { X } from 'lucide-react'
+import { getDB, replaceDB, seed, setDB, useDB } from '../store'
+import type { Config, DB } from '../types'
+import { DIAS, hoy } from '../utils'
+
+export default function Ajustes() {
+  const db = useDB()
+  const c = db.config
+  const set = (patch: Partial<Config>) => setDB((d) => ({ ...d, config: { ...d.config, ...patch } }))
+
+  const exportar = () => {
+    const blob = new Blob([JSON.stringify(getDB(), null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `depilarte-backup-${hoy()}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const importar = async (file?: File) => {
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text()) as DB
+      if (!data.config || !Array.isArray(data.clientes)) throw new Error('formato')
+      if (confirm(`Esto reemplaza TODOS los datos actuales por los del archivo (${data.clientes.length} clientes, ${data.turnos.length} turnos). ¿Seguir?`)) {
+        replaceDB(data)
+      }
+    } catch {
+      alert('El archivo no es un backup válido de DepilArte.')
+    }
+  }
+
+  const reiniciar = () => {
+    if (confirm('Esto BORRA todos los clientes, turnos, paquetes y pagos de este dispositivo. No se puede deshacer. ¿Seguir?') &&
+      prompt('Escribí BORRAR para confirmar') === 'BORRAR') {
+      replaceDB(seed())
+    }
+  }
+
+  return (
+    <section>
+      <h1>Ajustes</h1>
+
+      <div className="cols">
+        <div className="card">
+          <h3>Local</h3>
+          <label className="field"><span>Nombre del negocio</span><input value={c.negocio} onChange={(e) => set({ negocio: e.target.value })} /></label>
+          <div className="field">
+            <span>Días de atención</span>
+            <div className="seg wrap">
+              {DIAS.map((d, i) => (
+                <button key={d} className={c.dias.includes(i) ? 'on' : ''}
+                  onClick={() => set({ dias: c.dias.includes(i) ? c.dias.filter((x) => x !== i) : [...c.dias, i].sort() })}>
+                  {d.slice(0, 3)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="row">
+            <label className="field"><span>Abre (hora)</span><input type="number" min={0} max={23} value={c.horaInicio} onChange={(e) => set({ horaInicio: Number(e.target.value) })} /></label>
+            <label className="field"><span>Cierra (hora)</span><input type="number" min={1} max={24} value={c.horaFin} onChange={(e) => set({ horaFin: Number(e.target.value) })} /></label>
+            <label className="field">
+              <span>Intervalo agenda</span>
+              <select value={c.intervalo} onChange={(e) => set({ intervalo: Number(e.target.value) })}>
+                {[10, 15, 20, 30, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="field">
+            <span>Consultorios</span>
+            {c.consultorios.map((nombre, i) => (
+              <div className="row tight" key={i}>
+                <input value={nombre} onChange={(e) => set({ consultorios: c.consultorios.map((x, j) => (j === i ? e.target.value : x)) })} />
+                {c.consultorios.length > 1 && i === c.consultorios.length - 1 && (
+                  <button className="icon" aria-label="Quitar" onClick={() => set({ consultorios: c.consultorios.slice(0, -1) })}><X size={18} aria-hidden /></button>
+                )}
+              </div>
+            ))}
+            <button className="link" onClick={() => set({ consultorios: [...c.consultorios, `Consultorio ${c.consultorios.length + 1}`] })}>+ agregar consultorio</button>
+          </div>
+        </div>
+
+        <div className="card">
+          <h3>Copia de seguridad</h3>
+          <p className="muted">Por ahora los datos se guardan <strong>solo en este dispositivo</strong> (en el navegador). Descargá una copia seguido.</p>
+          <div className="actions">
+            <button className="btn" onClick={exportar}>Descargar backup</button>
+            <label className="btn ghost">
+              Restaurar backup
+              <input type="file" accept="application/json" hidden onChange={(e) => importar(e.target.files?.[0])} />
+            </label>
+          </div>
+          <hr />
+          <button className="link danger" onClick={reiniciar}>Borrar todos los datos</button>
+        </div>
+      </div>
+    </section>
+  )
+}
