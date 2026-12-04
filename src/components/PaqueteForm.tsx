@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { confirmar, informar } from './Dialogos'
 import Modal from './Modal'
 import { remove, upsert, useDB } from '../store'
 import type { Paquete, PaqueteItem } from '../types'
@@ -40,10 +41,10 @@ export default function PaqueteForm({ clienteId, inicial, onClose }: {
     onClose()
   }
 
-  const borrar = () => {
+  const borrar = async () => {
     const usados = db.turnos.some((t) => t.paqueteId === p.id)
-    if (usados) return alert('Este paquete tiene turnos asociados. Marcalo como finalizado en vez de borrarlo.')
-    if (confirm('¿Borrar este paquete?')) { remove('paquetes', p.id); onClose() }
+    if (usados) return void informar('Este paquete tiene turnos', 'Marcalo como finalizado en vez de borrarlo.')
+    if (await confirmar('¿Borrar este paquete?', { si: 'Borrar', peligro: true })) { remove('paquetes', p.id); onClose() }
   }
 
   return (

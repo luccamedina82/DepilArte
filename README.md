@@ -15,12 +15,13 @@ npm run build    # genera dist/ (sitio estático)
 
 | Sección | Qué hace |
 |---|---|
+| **Inicio** | Turnos de hoy, próximos días, balance (hoy, semana y mes) y quién debe. Desde cada turno se marca **Asistió** y se cobra en efectivo o transferencia, con opción de deshacer. |
 | **Agenda** | Grilla diaria por consultorio (o lista), navegación por semana. Clic en un hueco crea un turno. Estados: reservado, confirmado, asistió, no vino o cancelado (con motivo). Avisa si se superpone con otro turno del mismo consultorio o de la misma profesional. Botón para confirmar por WhatsApp. |
 | **Depilación** y **Nutricionista** | Solo los turnos de esa categoría, organizados por fecha (cualquier día, también sábados). Usan la categoría del servicio: tiene que empezar con "Depil" o "Nutri". |
 | **Clientes** | Buscador y filtros (con deuda, con sesiones pendientes). Ficha con datos, notas, paquetes, historial de turnos y pagos. |
 | **Paquetes** | Varios servicios con cantidad de sesiones cada uno (ej.: 4 Vela + 2 MIO + 1 Crio). Las sesiones se descuentan cuando el turno se marca "Asistió". Muestra hechas, reservadas y restantes, y lo pagado y lo que falta. |
 | **Caja** | Día, semana o mes: efectivo, transferencia, gastos (alquiler de máquina, operadora, insumos…), neto y lista de clientes que deben. |
-| **Servicios** | Catálogo editable con duración y precio. Los precios de las promos de depilación vienen de la planilla; el resto está en $0 para completar. |
+| **Servicios** | Agrupados por categoría, con duración y precio. Se pueden agregar, editar y eliminar; si ya se usaron en un turno o paquete, se archivan para no perder el historial. Los precios de las promos de depilación vienen de la planilla; el resto está en $0 para completar. |
 | **Ajustes** | Días y horario de atención, consultorios, backup y restauración en JSON. |
 
 ## Limitaciones conocidas (a propósito, para el MVP)
@@ -53,6 +54,6 @@ src/
   store.ts        estado + reglas (saldos, sesiones, superposiciones)
   sync.ts         guardado en la nube (Supabase)
   utils.ts        fechas, moneda, link de WhatsApp
-  pages/          Agenda, Jornadas (depilación y nutricionista), Clientes, Caja, Servicios, Ajustes
-  components/     Acceso (login), Modal, ClientePicker, TurnoForm, PaqueteForm, PagoForm
+  pages/          Inicio, Agenda, Jornadas (depilación y nutricionista), Clientes, Caja, Servicios, Ajustes
+  components/     Acceso (login), Dialogos (preguntas y avisos), Modal, ListaTurnos, ClientePicker, ClienteForm, ServicioForm, TurnoForm, PaqueteForm, PagoForm
 ```

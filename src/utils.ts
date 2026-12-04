@@ -16,6 +16,9 @@ export const addDays = (s: string, n: number) => {
   return toISO(d)
 }
 
+/** Lunes de la semana de esa fecha. */
+export const lunesDe = (s: string) => addDays(s, -((parseISO(s).getDay() + 6) % 7))
+
 export const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 export const DIAS_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']

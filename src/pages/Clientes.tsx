@@ -1,10 +1,12 @@
 import { X, ArrowLeft } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ir } from '../App'
+import ClienteForm from '../components/ClienteForm'
+import { confirmar, informar, notificar } from '../components/Dialogos'
 import PaqueteForm from '../components/PaqueteForm'
 import PagoForm from '../components/PagoForm'
 import TurnoForm, { ESTADOS } from '../components/TurnoForm'
-import { nuevoCliente, remove, cuentaCliente, resumenPaquete, saldoCliente, upsert, useDB } from '../store'
+import { remove, cuentaCliente, resumenPaquete, saldoCliente, upsert, useDB } from '../store'
 import type { Cliente, Paquete, Turno } from '../types'
 import { fmtFecha, hoy, money, norm, waLink } from '../utils'
 
@@ -60,20 +62,13 @@ function Lista() {
       .sort((a, b) => a.c.nombre.localeCompare(b.c.nombre))
   }, [db, q, filtro])
 
-  const crear = () => {
-    const nombre = prompt('Nombre y apellido')
-    if (!nombre?.trim()) return
-    if (db.clientes.some((x) => norm(x.nombre) === norm(nombre)) && !confirm(`Ya hay un cliente que se llama ${nombre.trim()}. ¿Crear otro igual?`)) return
-    const c = nuevoCliente(nombre)
-    upsert('clientes', c)
-    ir('clientes', c.id)
-  }
+  const [creando, setCreando] = useState(false)
 
   return (
     <section>
       <div className="dayhead">
         <h1>Clientes <small className="muted">({db.clientes.length})</small></h1>
-        <button className="btn" onClick={crear}>+ Cliente</button>
+        <button className="btn" onClick={() => setCreando(true)}>+ Cliente</button>
       </div>
       <div className="toolbar">
         <input className="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -102,6 +97,7 @@ function Lista() {
           </tbody>
         </table>
       )}
+      {creando && <ClienteForm onClose={() => setCreando(false)} onAbrir={(id) => ir('clientes', id)} />}
     </section>
   )
 }
@@ -122,9 +118,9 @@ function Detalle({ id }: { id: string }) {
   const { saldo, deudas } = cuentaCliente(db, id)
   const srv = (sid: string) => db.servicios.find((s) => s.id === sid)?.nombre ?? '¿?'
 
-  const borrar = () => {
-    if (turnos.length || pagos.length || paquetes.length) return alert('Tiene historial cargado; no se puede borrar.')
-    if (confirm(`¿Borrar a ${c.nombre}?`)) { remove('clientes', id); ir('clientes') }
+  const borrar = async () => {
+    if (turnos.length || pagos.length || paquetes.length) return void informar('No se puede borrar', 'Tiene turnos, paquetes o pagos cargados.')
+    if (await confirmar(`¿Borrar a ${c.nombre}?`, { si: 'Borrar', peligro: true })) { remove('clientes', id); ir('clientes') }
   }
 
   return (
@@ -219,7 +215,7 @@ function Detalle({ id }: { id: string }) {
                 <span>{fmtFecha(p.fecha)}</span>
                 <span>{p.medio === 'efectivo' ? 'Efectivo' : 'Transferencia'}{p.nota ? ` · ${p.nota}` : ''}</span>
                 <strong>{money(p.monto)}</strong>
-                <button className="icon" aria-label="Borrar pago" onClick={() => confirm('¿Borrar este pago?') && remove('pagos', p.id)}><X size={18} aria-hidden /></button>
+                <button className="icon" aria-label="Borrar pago" onClick={() => { remove('pagos', p.id); notificar(`Pago de ${money(p.monto)} borrado`, () => upsert('pagos', p)) }}><X size={18} aria-hidden /></button>
               </li>
             ))}
           </ul>

@@ -1,38 +1,85 @@
+import { Apple, ChevronRight, Clock, Flower2, Plus, Sparkles, Waves, Zap } from 'lucide-react'
+import { useState } from 'react'
+import { notificar } from '../components/Dialogos'
+import ServicioForm from '../components/ServicioForm'
 import { upsert, useDB } from '../store'
 import type { Servicio } from '../types'
-import { uid } from '../utils'
+import { money, norm } from '../utils'
+
+const ICONOS = [['depil', Zap], ['nutri', Apple], ['facial', Sparkles], ['corporal', Waves]] as const
+const iconoDe = (categoria: string) => ICONOS.find(([p]) => norm(categoria).startsWith(p))?.[1] ?? Flower2
 
 export default function Servicios() {
   const db = useDB()
-  const set = (s: Servicio, patch: Partial<Servicio>) => upsert('servicios', { ...s, ...patch })
-  const categorias = [...new Set(db.servicios.map((s) => s.categoria))]
+  const [q, setQ] = useState('')
+  const [editando, setEditando] = useState<Partial<Servicio> | null>(null)
+  const [reciente, setReciente] = useState('')
 
-  const agregar = () =>
-    upsert('servicios', { id: uid(), nombre: 'Nuevo servicio', categoria: categorias[0] ?? 'General', duracion: 30, precio: 0, activo: true })
+  const activos = db.servicios.filter((s) => s.activo)
+  const archivados = db.servicios.filter((s) => !s.activo).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  const sinPrecio = activos.filter((s) => !s.precio).length
+  const visibles = activos.filter((s) => norm(`${s.nombre} ${s.categoria}`).includes(norm(q)))
+  const categorias = [...new Set(visibles.map((s) => s.categoria))].sort((a, b) => a.localeCompare(b))
 
   return (
     <section className="angosta">
       <div className="dayhead">
-        <h1>Servicios y precios</h1>
+        <h1>Servicios</h1>
+        <div className="stats">
+          <span>{activos.length} en total</span>
+          {sinPrecio > 0 && <span className="debe">{sinPrecio} sin precio</span>}
+        </div>
         <span className="grow" />
-        <button className="btn" onClick={agregar}>+ Servicio</button>
+        <button className="btn" onClick={() => setEditando({})}><Plus size={18} aria-hidden /> Servicio</button>
       </div>
-      <p className="muted">Los cambios se guardan solos. Los paquetes ya vendidos mantienen su precio.</p>
-      <datalist id="categorias">{categorias.map((c) => <option key={c} value={c} />)}</datalist>
-      <table className="table edit">
-        <thead><tr><th>Servicio</th><th>Categoría</th><th>Minutos</th><th>Precio</th><th>Activo</th></tr></thead>
-        <tbody>
-          {[...db.servicios].sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre)).map((s) => (
-            <tr key={s.id} className={s.activo ? '' : 'off'}>
-              <td><input value={s.nombre} onChange={(e) => set(s, { nombre: e.target.value })} aria-label="Nombre" /></td>
-              <td><input value={s.categoria} list="categorias" onChange={(e) => set(s, { categoria: e.target.value })} aria-label="Categoría" /></td>
-              <td><input className="num" type="number" min={5} step={5} value={s.duracion} onChange={(e) => set(s, { duracion: Number(e.target.value) })} aria-label="Duración" /></td>
-              <td><input className="num" type="number" min={0} step={100} value={s.precio || ''} placeholder="a definir" onChange={(e) => set(s, { precio: Number(e.target.value) })} aria-label="Precio" /></td>
-              <td><input type="checkbox" checked={s.activo} onChange={(e) => set(s, { activo: e.target.checked })} aria-label="Activo" /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="toolbar"><input className="search" placeholder="Buscar servicio" aria-label="Buscar servicio" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+
+      {categorias.length === 0 && <p className="empty">{q ? 'No hay servicios con ese nombre.' : 'Todavía no hay servicios. Agregá el primero con el botón de arriba.'}</p>}
+
+      {categorias.map((categoria) => {
+        const Icono = iconoDe(categoria)
+        const items = visibles.filter((s) => s.categoria === categoria).sort((a, b) => a.nombre.localeCompare(b.nombre))
+        return (
+          <div key={categoria} className="categoria">
+            <div className="categoria-head">
+              <Icono size={20} strokeWidth={1.75} aria-hidden />
+              <h2>{categoria}</h2>
+              <span className="muted">{items.length}</span>
+              <span className="grow" />
+              <button className="link" aria-label={`Agregar servicio en ${categoria}`} onClick={() => setEditando({ categoria })}>Agregar</button>
+            </div>
+            <ul>
+              {items.map((s) => (
+                <li key={s.id}>
+                  <button className={s.id === reciente ? 'reciente' : ''} onClick={() => setEditando(s)}>
+                    <strong>{s.nombre}</strong>
+                    <span className="muted"><Clock size={15} aria-hidden /> {s.duracion} min</span>
+                    {s.precio ? <span className="precio">{money(s.precio)}</span> : <span className="precio sin">Sin precio</span>}
+                    <ChevronRight size={18} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+
+      {archivados.length > 0 && !q && (
+        <details className="plegado">
+          <summary>Archivados ({archivados.length})</summary>
+          <ul className="hist">
+            {archivados.map((s) => (
+              <li key={s.id}>
+                <span>{s.nombre}</span>
+                <span className="grow" />
+                <button className="link" onClick={() => { upsert('servicios', { ...s, activo: true }); notificar(`${s.nombre} vuelve a estar disponible`) }}>Volver a usar</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {editando && <ServicioForm inicial={editando} onClose={() => setEditando(null)} onGuardado={setReciente} />}
     </section>
   )
 }

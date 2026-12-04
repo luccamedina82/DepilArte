@@ -4,7 +4,7 @@ import ListaTurnos from '../components/ListaTurnos'
 import TurnoForm from '../components/TurnoForm'
 import { useDB } from '../store'
 import type { EstadoTurno, Turno } from '../types'
-import { addDays, DIAS_CORTO, fmtFechaLarga, fromMin, hoy, money, parseISO, toMin } from '../utils'
+import { addDays, DIAS_CORTO, fmtFechaLarga, fromMin, hoy, lunesDe, money, parseISO, toMin } from '../utils'
 
 const PX_POR_MIN = 1.6
 
@@ -34,10 +34,11 @@ function carriles(turnos: Turno[]) {
   return pos
 }
 
-export default function Agenda() {
+export default function Agenda({ inicial }: { inicial?: string }) {
   const db = useDB()
   const { config } = db
   const [fecha, setFecha] = useState(() => {
+    if (inicial && /^\d{4}-\d\d-\d\d$/.test(inicial)) return inicial
     let d = hoy()
     for (let i = 0; i < 7 && !config.dias.includes(parseISO(d).getDay()); i++) d = addDays(d, 1)
     return d
@@ -62,8 +63,7 @@ export default function Agenda() {
 
   // Semana (lunes a domingo) que contiene la fecha, filtrada a los días de atención o con turnos.
   const semana = useMemo(() => {
-    const d = parseISO(fecha)
-    const lunes = addDays(fecha, -((d.getDay() + 6) % 7))
+    const lunes = lunesDe(fecha)
     return Array.from({ length: 7 }, (_, i) => addDays(lunes, i))
       .filter((f) => config.dias.includes(parseISO(f).getDay()) || f === fecha ||
         db.turnos.some((t) => t.fecha === f && t.estado !== 'cancelado'))

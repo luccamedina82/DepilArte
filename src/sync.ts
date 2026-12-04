@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
+import { confirmar, informar } from './components/Dialogos'
 import { recibir, seed, setDB, usarNube } from './store'
 import type { Config, DB } from './types'
 
@@ -172,7 +173,6 @@ const cargar = async (usuario: string): Promise<'listo' | 'sin-permiso'> => {
   // al volver a la app trae lo nuevo; al salir manda lo que falte
   document.addEventListener('visibilitychange', () => programar(0))
   window.addEventListener('online', () => programar(0))
-  window.addEventListener('beforeunload', (e) => { if (pendientes.size) e.preventDefault() })
   return 'listo'
 }
 
@@ -193,7 +193,7 @@ export const iniciar = (usuario: string) => {
 export const salir = async () => {
   await enCurso
   if (pendientes.size) await sincronizar()
-  if (pendientes.size && !confirm('Hay cambios que todavía no se guardaron en la nube. Se van a enviar la próxima vez que entres en este dispositivo. ¿Cerrar sesión igual?')) return
+  if (pendientes.size && !await confirmar('Hay cambios sin guardar en la nube', { texto: 'Se van a enviar la próxima vez que entres en este dispositivo.', si: 'Cerrar sesión igual' })) return
   const { error } = await supabase!.auth.signOut({ scope: 'local' })
-  if (error) alert('No se pudo cerrar la sesión. Revisá la conexión y probá de nuevo.')
+  if (error) informar('No se pudo cerrar la sesión', 'Revisá la conexión y probá de nuevo.')
 }

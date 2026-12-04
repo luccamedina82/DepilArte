@@ -193,6 +193,15 @@ export const cuentaCliente = (db: DB, clienteId: string) => {
 
 export const saldoCliente = (db: DB, clienteId: string) => cuentaCliente(db, clienteId).saldo
 
+/** Lo que falta pagar de un turno ya hecho o, si es parte de un paquete, de ese paquete. */
+export const deudaTurno = (db: DB, t: Turno) =>
+  t.estado !== 'asistio' ? 0
+    : cuentaCliente(db, t.clienteId).deudas.find((d) => (t.paqueteId ? d.paqueteId === t.paqueteId : d.turnoId === t.id))?.monto ?? 0
+
+/** Clientes que deben, del que más debe al que menos. */
+export const deudores = (db: DB) =>
+  db.clientes.map((c) => ({ c, saldo: saldoCliente(db, c.id) })).filter((x) => x.saldo > 0).sort((a, b) => b.saldo - a.saldo)
+
 /** Turno que se superpone en el mismo consultorio (o con la misma profesional). */
 export const conflicto = (db: DB, t: Turno) => {
   const ini = toMin(t.hora)

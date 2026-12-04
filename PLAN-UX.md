@@ -100,7 +100,7 @@ Cambian los formularios de turno, pago y paquete, el buscador de clientas y la a
 
 **Lista cuando:** todo cobro de hoy aparece en la caja de hoy, la deuda de la clienta coincide con la de sus paquetes y turnos, y no se pierde nada por un toque accidental.
 
-### Etapa 2 — Cobrar desde la lista
+### Etapa 2 — Cobrar desde la lista — HECHA
 
 Cambian Depilación, Nutricionista y la vista Lista de la agenda.
 

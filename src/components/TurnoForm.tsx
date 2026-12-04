@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { confirmar } from './Dialogos'
 import Modal from './Modal'
 import ClientePicker from './ClientePicker'
 import PagoForm from './PagoForm'
@@ -73,14 +74,14 @@ export default function TurnoForm({ inicial, onClose }: {
   }
 
   /** Guarda el turno; devuelve false si falta algo o se arrepintió. */
-  const guardar = () => {
+  const guardar = async () => {
     const falta = !t.clienteId ? 'Elegí un cliente.' : !t.servicioId ? 'Elegí un servicio.'
       : !t.fecha || !t.hora ? 'Elegí la fecha y la hora.' : !(t.duracion > 0) ? 'Escribí cuántos minutos dura.' : ''
     if (falta) { setError(falta); return false }
     const choque = conflicto(db, t)
     if (choque) {
       const c = db.clientes.find((x) => x.id === choque.clienteId)
-      const ok = confirm(`Se superpone con ${c?.nombre ?? 'otro turno'} a las ${choque.hora}. ¿Guardar igual?`)
+      const ok = await confirmar('Ese horario ya está ocupado', { texto: `Se superpone con ${c?.nombre ?? 'otro turno'} a las ${choque.hora}.`, si: 'Guardar igual', no: 'Cambiar' })
       if (!ok) return false
     }
     const limpio: Turno = { ...t, precio: t.paqueteId ? undefined : t.precio }
@@ -89,8 +90,8 @@ export default function TurnoForm({ inicial, onClose }: {
     return true
   }
 
-  const borrar = () => {
-    if (confirm('¿Borrar este turno? Si fue un error de carga, borralo; si la clienta canceló, mejor marcalo como Cancelado.')) {
+  const borrar = async () => {
+    if (await confirmar('¿Borrar este turno?', { texto: 'Si la clienta canceló, mejor marcalo como Cancelado.', si: 'Borrar', peligro: true })) {
       remove('turnos', t.id)
       onClose()
     }
@@ -113,7 +114,7 @@ export default function TurnoForm({ inicial, onClose }: {
           {!esNuevo && <button className="btn ghost danger" onClick={borrar}>Borrar</button>}
           <span className="grow" />
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn" onClick={() => guardar() && onClose()}>Guardar</button>
+          <button className="btn" onClick={async () => { if (await guardar()) onClose() }}>Guardar</button>
         </>
       }
     >
@@ -219,7 +220,7 @@ export default function TurnoForm({ inicial, onClose }: {
           </a>
         )}
         {!esNuevo && cliente && (
-          <button type="button" className="btn ghost small" onClick={() => (!cambios || guardar()) && setPagando(true)}>Registrar pago</button>
+          <button type="button" className="btn ghost small" onClick={async () => { if (!cambios || await guardar()) setPagando(true) }}>Registrar pago</button>
         )}
         {pagosTurno.length > 0 && (
           <small className="muted">Pagado en este turno: {money(pagosTurno.reduce((a, p) => a + p.monto, 0))}</small>

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Apple, CalendarDays, Settings, Tag, Users, Wallet, Zap } from 'lucide-react'
+import { Apple, CalendarDays, House, Settings, Tag, Users, Wallet, Zap } from 'lucide-react'
+import Inicio from './pages/Inicio'
 import Agenda from './pages/Agenda'
 import Jornadas from './pages/Jornadas'
 import Clientes from './pages/Clientes'
@@ -9,6 +10,7 @@ import Ajustes from './pages/Ajustes'
 import { useDB } from './store'
 
 const TABS = [
+  { id: 'inicio', label: 'Inicio', Icono: House },
   { id: 'agenda', label: 'Agenda', Icono: CalendarDays },
   { id: 'depilacion', label: 'Depilación', Icono: Zap },
   { id: 'nutricionista', label: 'Nutricionista', Icono: Apple },
@@ -22,7 +24,7 @@ type Tab = (typeof TABS)[number]['id']
 /** Ruta simple por hash: #agenda, #clientes/<id>, … */
 const leerHash = (): { tab: Tab; param?: string } => {
   const [tab, param] = location.hash.replace('#', '').split('/')
-  return TABS.some((t) => t.id === tab) ? { tab: tab as Tab, param } : { tab: 'agenda' }
+  return TABS.some((t) => t.id === tab) ? { tab: tab as Tab, param } : { tab: 'inicio' }
 }
 
 export const ir = (tab: Tab, param?: string) => {
@@ -68,7 +70,8 @@ export default function App() {
         </nav>
       </header>
       <main className="main">
-        {ruta.tab === 'agenda' && <Agenda />}
+        {ruta.tab === 'inicio' && <Inicio />}
+        {ruta.tab === 'agenda' && <Agenda key={ruta.param} inicial={ruta.param} />}
         {ruta.tab === 'depilacion' && <Jornadas key="depilacion" titulo="Depilación definitiva" prefijo="depil" />}
         {ruta.tab === 'nutricionista' && <Jornadas key="nutricionista" titulo="Nutricionista" prefijo="nutri" profesional="Nutricionista" />}
         {ruta.tab === 'clientes' && <Clientes clienteId={ruta.param} />}

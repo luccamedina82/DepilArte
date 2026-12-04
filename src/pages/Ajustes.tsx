@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { getDB, replaceDB, seed, setDB, useDB } from '../store'
+import { confirmar, informar, notificar } from '../components/Dialogos'
 import { enNube, salir } from '../sync'
 import type { Config, DB } from '../types'
 import { DIAS, hoy } from '../utils'
@@ -23,17 +24,20 @@ export default function Ajustes() {
     try {
       const data = JSON.parse(await file.text()) as DB
       if (!data.config || !Array.isArray(data.clientes)) throw new Error('formato')
-      if (confirm(`Esto reemplaza TODOS los datos actuales por los del archivo (${data.clientes.length} clientes, ${data.turnos.length} turnos). ¿Seguir?`)) {
+      if (await confirmar('¿Reemplazar todos los datos?', { texto: `Se cambian por los del archivo: ${data.clientes.length} clientes y ${data.turnos.length} turnos.`, si: 'Reemplazar', peligro: true })) {
         replaceDB(data)
+        notificar('Backup restaurado')
       }
     } catch {
-      alert('El archivo no es un backup válido de DepilArte.')
+      informar('No se pudo abrir el archivo', 'No es un backup de DepilArte.')
     }
   }
 
-  const reiniciar = () => {
-    if (confirm(`Esto BORRA todos los clientes, turnos, paquetes y pagos${enNube ? ' en TODOS los dispositivos' : ' de este dispositivo'}. No se puede deshacer. ¿Seguir?`) &&
-      prompt('Escribí BORRAR para confirmar') === 'BORRAR') {
+  const reiniciar = async () => {
+    if (await confirmar('¿Borrar todos los datos?', {
+      texto: `Se borran los clientes, turnos, paquetes y pagos ${enNube ? 'en todos los dispositivos' : 'de este dispositivo'}. No se puede deshacer.`,
+      si: 'Borrar todo', peligro: true, escribir: 'BORRAR',
+    })) {
       replaceDB(seed())
     }
   }

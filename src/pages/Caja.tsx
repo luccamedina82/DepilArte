@@ -1,8 +1,9 @@
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ir } from '../App'
-import { remove, saldoCliente, upsert, useDB } from '../store'
-import { addDays, fmtFecha, fmtFechaLarga, hoy, money, uid } from '../utils'
+import { notificar } from '../components/Dialogos'
+import { deudores as listarDeudores, remove, upsert, useDB } from '../store'
+import { addDays, fmtFecha, fmtFechaLarga, hoy, lunesDe, money, uid } from '../utils'
 
 type Rango = 'dia' | 'semana' | 'mes'
 
@@ -21,8 +22,7 @@ export default function Caja() {
       const fin = addDays(addDays(ini, 32).slice(0, 8) + '01', -1)
       return [ini, fin]
     }
-    const d = new Date(fecha + 'T00:00')
-    const lunes = addDays(fecha, -((d.getDay() + 6) % 7))
+    const lunes = lunesDe(fecha)
     return [lunes, addDays(lunes, 6)]
   }, [fecha, rango])
 
@@ -36,10 +36,7 @@ export default function Caja() {
   const asistieron = turnos.filter((t) => t.estado === 'asistio').length
   const ausentes = turnos.filter((t) => t.estado === 'ausente').length
 
-  const deudores = db.clientes
-    .map((c) => ({ c, saldo: saldoCliente(db, c.id) }))
-    .filter((x) => x.saldo > 0)
-    .sort((a, b) => b.saldo - a.saldo)
+  const deudores = listarDeudores(db)
 
   const nombre = (id: string) => db.clientes.find((c) => c.id === id)?.nombre ?? '¿?'
 
@@ -112,7 +109,7 @@ export default function Caja() {
                 {rango !== 'dia' && <span>{fmtFecha(g.fecha)}</span>}
                 <span>{g.concepto}</span>
                 <strong>−{money(g.monto)}</strong>
-                <button className="icon" aria-label="Borrar gasto" onClick={() => remove('gastos', g.id)}><X size={18} aria-hidden /></button>
+                <button className="icon" aria-label="Borrar gasto" onClick={() => { remove('gastos', g.id); notificar(`${g.concepto} borrado`, () => upsert('gastos', g)) }}><X size={18} aria-hidden /></button>
               </li>
             ))}
           </ul>

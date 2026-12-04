@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import Dialogos from './components/Dialogos'
 import Acceso from './components/Acceso'
 import '@fontsource-variable/figtree/wght.css'
 import './styles.css'
@@ -13,5 +14,6 @@ document.addEventListener('wheel', (e) => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Acceso><App /></Acceso>
+    <Dialogos />
   </StrictMode>,
 )
