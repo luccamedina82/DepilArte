@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Apple, CalendarDays, House, Settings, Tag, Users, Wallet, Zap } from 'lucide-react'
+import { Apple, CalendarDays, Ellipsis, House, Settings, Tag, Users, Wallet, Zap } from 'lucide-react'
 import Inicio from './pages/Inicio'
 import Agenda from './pages/Agenda'
 import Jornadas from './pages/Jornadas'
@@ -27,6 +27,9 @@ const leerHash = (): { tab: Tab; param?: string } => {
   return TABS.some((t) => t.id === tab) ? { tab: tab as Tab, param } : { tab: 'inicio' }
 }
 
+/** En el celular entran cuatro secciones a la vista; el resto va en "Más". */
+const EN_MAS: Tab[] = ['depilacion', 'nutricionista', 'servicios', 'ajustes']
+
 export const ir = (tab: Tab, param?: string) => {
   location.hash = param ? `${tab}/${param}` : tab
 }
@@ -34,6 +37,7 @@ export const ir = (tab: Tab, param?: string) => {
 export default function App() {
   const db = useDB()
   const [ruta, setRuta] = useState(leerHash)
+  const [menu, setMenu] = useState(false) // solo en celular
 
   const rutaRef = useRef(ruta)
   const alturas = useRef<Record<string, number>>({})
@@ -51,6 +55,7 @@ export default function App() {
       destino.current = !nueva.param && anterior.param ? alturas.current[nueva.tab] ?? 0 : 0
       rutaRef.current = nueva
       setRuta(nueva)
+      setMenu(false)
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
@@ -60,13 +65,19 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">{db.config.negocio}</div>
-        <nav className="tabs">
+        {menu && <div className="cerrar-menu" onClick={() => setMenu(false)} />}
+        <nav className={`tabs ${menu ? 'abierto' : ''}`} onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
           {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} className={ruta.tab === t.id ? 'on' : ''} aria-current={ruta.tab === t.id ? 'page' : undefined}>
+            <a key={t.id} href={`#${t.id}`} className={`${ruta.tab === t.id ? 'on' : ''} ${EN_MAS.includes(t.id) ? 'en-mas' : ''}`} aria-current={ruta.tab === t.id ? 'page' : undefined}
+              onClick={() => setMenu(false)}>
               <t.Icono size={20} strokeWidth={1.75} aria-hidden />
               <span>{t.label}</span>
             </a>
           ))}
+          <button className={`boton-mas ${menu || EN_MAS.includes(ruta.tab) ? 'on' : ''}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <Ellipsis size={20} strokeWidth={1.75} aria-hidden />
+            <span>Más</span>
+          </button>
         </nav>
       </header>
       <main className="main">

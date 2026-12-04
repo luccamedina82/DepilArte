@@ -16,9 +16,9 @@ npm run build    # genera dist/ (sitio estático)
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Turnos de hoy, próximos días, balance (hoy, semana y mes) y quién debe. Desde cada turno se marca **Asistió** y se cobra en efectivo o transferencia, con opción de deshacer. |
-| **Agenda** | Grilla diaria por consultorio (o lista), navegación por semana. Clic en un hueco crea un turno. Estados: reservado, confirmado, asistió, no vino o cancelado (con motivo). Avisa si se superpone con otro turno del mismo consultorio o de la misma profesional. Botón para confirmar por WhatsApp. |
+| **Agenda** | Grilla diaria por consultorio (o lista), navegación por semana. Clic en un hueco crea un turno: clienta, servicio (primero los de su paquete) y guardar. Estados: reservado, confirmado, asistió, no vino o cancelado (con motivo). Avisa si se superpone con otro turno del mismo consultorio o de la misma profesional. Botón para confirmar por WhatsApp. |
 | **Depilación** y **Nutricionista** | Solo los turnos de esa categoría, organizados por fecha (cualquier día, también sábados). Usan la categoría del servicio: tiene que empezar con "Depil" o "Nutri". |
-| **Clientes** | Buscador y filtros (con deuda, con sesiones pendientes). Ficha con datos, notas, paquetes, historial de turnos y pagos. |
+| **Clientes** | Buscador y filtros (con deuda, con sesiones pendientes). Ficha con lo que debe y de qué (se cobra ahí mismo), contraindicaciones, paquetes, turnos, pagos y datos personales. |
 | **Paquetes** | Varios servicios con cantidad de sesiones cada uno (ej.: 4 Vela + 2 MIO + 1 Crio). Las sesiones se descuentan cuando el turno se marca "Asistió". Muestra hechas, reservadas y restantes, y lo pagado y lo que falta. |
 | **Caja** | Día, semana o mes: efectivo, transferencia, gastos (alquiler de máquina, operadora, insumos…), neto y lista de clientes que deben. |
 | **Servicios** | Agrupados por categoría, con duración y precio. Se pueden agregar, editar y eliminar; si ya se usaron en un turno o paquete, se archivan para no perder el historial. Los precios de las promos de depilación vienen de la planilla; el resto está en $0 para completar. |
@@ -29,6 +29,7 @@ npm run build    # genera dist/ (sitio estático)
 - Todas las personas con acceso ven todo (clientes, notas y caja). No hay roles.
 - Si dos personas editan lo mismo a la vez, queda el último cambio.
 - El plan gratuito de Supabase no hace copias de seguridad: hay que descargar el backup desde Ajustes.
+- Cada dispositivo guarda una copia de los datos para abrir más rápido. Se borra al cerrar sesión: en un dispositivo prestado, hay que cerrarla.
 - No hay recordatorios automáticos; el botón de WhatsApp abre el chat con el mensaje armado.
 - No se importan las planillas viejas (hay que cargar los clientes a mano o al dar turnos).
 
@@ -54,6 +55,6 @@ src/
   store.ts        estado + reglas (saldos, sesiones, superposiciones)
   sync.ts         guardado en la nube (Supabase)
   utils.ts        fechas, moneda, link de WhatsApp
-  pages/          Inicio, Agenda, Jornadas (depilación y nutricionista), Clientes, Caja, Servicios, Ajustes
-  components/     Acceso (login), Dialogos (preguntas y avisos), Modal, ListaTurnos, ClientePicker, ClienteForm, ServicioForm, TurnoForm, PaqueteForm, PagoForm
+  pages/          Inicio, Agenda, Jornadas (depilación y nutricionista), Clientes, Ficha, Caja, Servicios, Ajustes
+  components/     Acceso (login), Dialogos (preguntas y avisos), Modal, ListaTurnos, Cobro, ClientePicker, ClienteForm, ServicioPicker, ServicioForm, TurnoForm, PaqueteForm, PagoForm
 ```

@@ -110,7 +110,7 @@ Cambian Depilación, Nutricionista y la vista Lista de la agenda.
 
 Para una entrega parcial, se cambia el monto antes del paso 3. Baja de 6 o 7 toques a 3: en una jornada de 16 clientas, de unos 100 a unos 48.
 
-### Etapa 3 — Dar un turno más rápido
+### Etapa 3 — Dar un turno más rápido — HECHA
 
 Cambia el formulario de turno.
 
@@ -121,17 +121,17 @@ Cambia el formulario de turno.
 
 Baja de 5 toques a 4, o a 3 con Enter. Consultorio, profesional, minutos, precio y notas pasan a "Más opciones". También se resuelven los problemas 14 y 15.
 
-### Etapa 4 — Ficha de la clienta
+### Etapa 4 — Ficha de la clienta — HECHA
 
 - Arriba: cuánto debe y de qué, con "Cobrar" en cada deuda.
 - Después: paquetes con sesiones, próximo turno e historial.
 - Abajo y plegados: teléfono, DNI y nacimiento. Las contraindicaciones quedan a la vista.
 
-### Etapa 5 — Celular y detalles
+### Etapa 5 — Celular y detalles — HECHA
 
 Agenda del celular en lista, con los días en un solo renglón y Clientes y Caja más a mano. También los problemas 16, 17, 18 y 20, y los bajos.
 
-### Etapa 6 — Antes de cumplir un año de uso
+### Etapa 6 — Antes de cumplir un año de uso — HECHA
 
 Acelerar Clientes y la descarga inicial (problema 21). Hoy no hace falta.
 

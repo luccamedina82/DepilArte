@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { iniciar, salir, supabase, useProblemaDeConexion } from '../sync'
+import { borrarCopia, iniciar, salir, supabase, useProblemaDeConexion } from '../sync'
 
 type Paso = 'cargando' | 'login' | 'sin-permiso' | 'error' | 'listo'
 
@@ -20,7 +20,7 @@ function ConSesion({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const { data } = supabase!.auth.onAuthStateChange((evento, sesion) => {
-      if (evento === 'SIGNED_OUT') location.reload() // no deja datos en memoria
+      if (evento === 'SIGNED_OUT') void borrarCopia().then(() => location.reload()) // no deja datos en el dispositivo
       else setUsuario(sesion?.user.id ?? null)
     })
     return () => data.subscription.unsubscribe()
@@ -28,7 +28,7 @@ function ConSesion({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (usuario === undefined) return
-    if (usuario === null) { setPaso('login'); return }
+    if (usuario === null) { void borrarCopia(); setPaso('login'); return }
     let vigente = true
     setPaso('cargando')
     iniciar(usuario).then((r) => vigente && setPaso(r), () => vigente && setPaso('error'))

@@ -35,8 +35,10 @@ export default function Jornadas({ titulo, prefijo, profesional }: {
   const nuevo = () => {
     // Propone la hora en que termina el último turno de la jornada.
     const fin = Math.max(0, ...activos.map((t) => toMin(t.hora) + t.duracion))
+    const ultimo = [...turnos].filter((t) => t.fecha <= fecha).sort((a, b) => `${b.fecha}${b.hora}`.localeCompare(`${a.fecha}${a.hora}`))[0]
     setEditando({
       fecha,
+      consultorio: ultimo?.consultorio ?? 1, // el último que usó
       servicioId: activosCat.length === 1 ? activosCat[0].id : '', // con varios, se elige a mano
       hora: fin > 0 && fin < 24 * 60 ? fromMin(fin) : '09:00',
       ...(profesional ? { profesional } : {}),
@@ -82,7 +84,7 @@ export default function Jornadas({ titulo, prefijo, profesional }: {
       </div>
 
       <ListaTurnos turnos={delDia} onEditar={setEditando} />
-      {editando && <TurnoForm inicial={editando} onClose={() => setEditando(null)} />}
+      {editando && <TurnoForm inicial={editando} prefijo={prefijo} onClose={() => setEditando(null)} />}
     </section>
   )
 }

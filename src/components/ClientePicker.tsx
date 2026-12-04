@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
 import { nuevoCliente, upsert, useDB } from '../store'
-import { norm } from '../utils'
+import { coincide, norm } from '../utils'
 
 /** Buscador de clientes con alta rápida (nombre + teléfono). */
 export default function ClientePicker({ value, onChange }: {
@@ -18,7 +18,9 @@ export default function ClientePicker({ value, onChange }: {
     const n = norm(q)
     if (!n) return db.clientes.slice(-8).reverse()
     return db.clientes
-      .filter((c) => norm(c.nombre).includes(n) || c.telefono.replace(/\D/g, '').includes(n))
+      .filter((c) => coincide(c, q))
+      // primero donde el nombre o el apellido empieza así: es la que se elige con Enter
+      .sort((a, b) => Number(` ${norm(b.nombre)}`.includes(` ${n}`)) - Number(` ${norm(a.nombre)}`.includes(` ${n}`)))
       .slice(0, 8)
   }, [q, db.clientes])
 
@@ -31,6 +33,8 @@ export default function ClientePicker({ value, onChange }: {
     )
   }
 
+  const elegir = (id: string) => { onChange(id); setAbierto(false); setQ('') }
+
   const crear = () => {
     const c = nuevoCliente(q, tel)
     upsert('clientes', c)
@@ -41,13 +45,21 @@ export default function ClientePicker({ value, onChange }: {
 
   const existeExacto = db.clientes.some((c) => norm(c.nombre) === norm(q))
 
+  const enter = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault() // no guarda el turno: elige a la clienta
+    if (!q.trim()) return
+    if (resultados.length && !esNueva) elegir(resultados[0].id)
+    else if (!existeExacto) crear()
+  }
+
   return (
     <div className="picker">
-      <input autoFocus placeholder="Buscar por nombre o teléfono…" value={q} onChange={(e) => { setQ(e.target.value); setEsNueva(false) }} />
+      <input autoFocus aria-label="Buscar cliente" placeholder="Buscar por nombre o teléfono…" value={q} onKeyDown={enter} onChange={(e) => { setQ(e.target.value); setEsNueva(false) }} />
       <ul className={`picker-list ${q.trim() ? 'buscando' : ''}`}>
         {resultados.map((c) => (
           <li key={c.id}>
-            <button type="button" onClick={() => { onChange(c.id); setAbierto(false); setQ('') }}>
+            <button type="button" onClick={() => elegir(c.id)}>
               {c.nombre} {c.telefono && <small>{c.telefono}</small>}
             </button>
           </li>
@@ -59,7 +71,7 @@ export default function ClientePicker({ value, onChange }: {
       )}
       {q.trim() && !existeExacto && (resultados.length === 0 || esNueva) && (
         <div className="picker-new">
-          <input placeholder="Teléfono (opcional)" value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" />
+          <input aria-label="Teléfono" placeholder="Teléfono (opcional)" value={tel} onKeyDown={enter} onChange={(e) => setTel(e.target.value)} inputMode="tel" />
           <button type="button" className="btn small" onClick={crear}>+ Nuevo: {q.trim()}</button>
         </div>
       )}

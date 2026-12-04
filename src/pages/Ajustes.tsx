@@ -10,6 +10,16 @@ export default function Ajustes() {
   const c = db.config
   const set = (patch: Partial<Config>) => setDB((d) => ({ ...d, config: { ...d.config, ...patch } }))
 
+  const quitarConsultorio = async () => {
+    const n = c.consultorios.length
+    const turnos = db.turnos.filter((t) => t.consultorio === n && t.fecha >= hoy() && t.estado !== 'cancelado').length
+    const ok = await confirmar(`¿Quitar ${c.consultorios[n - 1]}?`, {
+      texto: turnos ? `Tiene ${turnos} ${turnos === 1 ? 'turno dado' : 'turnos dados'} que ${turnos === 1 ? 'deja' : 'dejan'} de verse en la grilla. En la lista se siguen viendo.` : 'No tiene turnos dados.',
+      si: 'Quitar', peligro: turnos > 0,
+    })
+    if (ok) set({ consultorios: c.consultorios.slice(0, -1) })
+  }
+
   const exportar = () => {
     const blob = new Blob([JSON.stringify(getDB(), null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
@@ -54,7 +64,7 @@ export default function Ajustes() {
             <span>Días de atención</span>
             <div className="seg wrap">
               {DIAS.map((d, i) => (
-                <button key={d} className={c.dias.includes(i) ? 'on' : ''}
+                <button key={d} className={c.dias.includes(i) ? 'on' : ''} aria-pressed={c.dias.includes(i)}
                   onClick={() => set({ dias: c.dias.includes(i) ? c.dias.filter((x) => x !== i) : [...c.dias, i].sort() })}>
                   {d.slice(0, 3)}
                 </button>
@@ -75,9 +85,9 @@ export default function Ajustes() {
             <span>Consultorios</span>
             {c.consultorios.map((nombre, i) => (
               <div className="row tight" key={i}>
-                <input value={nombre} onChange={(e) => set({ consultorios: c.consultorios.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <input aria-label={`Nombre del consultorio ${i + 1}`} value={nombre} onChange={(e) => set({ consultorios: c.consultorios.map((x, j) => (j === i ? e.target.value : x)) })} />
                 {c.consultorios.length > 1 && i === c.consultorios.length - 1 && (
-                  <button className="icon" aria-label="Quitar" onClick={() => set({ consultorios: c.consultorios.slice(0, -1) })}><X size={18} aria-hidden /></button>
+                  <button className="icon" aria-label={`Quitar ${nombre}`} onClick={quitarConsultorio}><X size={18} aria-hidden /></button>
                 )}
               </div>
             ))}

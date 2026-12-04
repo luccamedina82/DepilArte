@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Cliente, DB, Paquete, Servicio, Turno } from './types'
-import { hoy, norm, toMin, uid } from './utils'
+import { addDays, fmtFecha, fromMin, hoy, norm, parseISO, toMin, uid } from './utils'
 
 const KEY = 'depilarte-db-v1'
 
@@ -115,20 +115,36 @@ export const nuevoCliente = (nombre: string, telefono = ''): Cliente => ({
   id: uid(), nombre: nombre.trim(), telefono, creado: hoy(),
 })
 
+// ---------- índices ----------
+// Las listas no se modifican, se reemplazan: el índice de una lista sirve mientras esa lista exista.
+const indices = new WeakMap<object, Map<unknown, Map<unknown, unknown[]>>>()
+
+/** Los elementos de una lista con ese valor, sin recorrerla entera cada vez. */
+export const grupo = <T extends object, K extends keyof T>(lista: T[], clave: K, valor: T[K]): T[] => {
+  let porClave = indices.get(lista)
+  if (!porClave) indices.set(lista, (porClave = new Map()))
+  let mapa = porClave.get(clave)
+  if (!mapa) {
+    porClave.set(clave, (mapa = new Map()))
+    for (const x of lista) {
+      const g = mapa.get(x[clave])
+      if (g) g.push(x)
+      else mapa.set(x[clave], [x])
+    }
+  }
+  return (mapa.get(valor) as T[] | undefined) ?? []
+}
+
 // ---------- reglas de negocio ----------
 
 /** Sesiones usadas de un servicio dentro de un paquete (turnos con asistencia). */
 export const sesionesUsadas = (db: DB, paqueteId: string, servicioId: string) =>
-  db.turnos.filter(
-    (t) => t.paqueteId === paqueteId && t.servicioId === servicioId && t.estado === 'asistio',
-  )
+  grupo(db.turnos, 'paqueteId', paqueteId).filter((t) => t.servicioId === servicioId && t.estado === 'asistio')
 
 /** Sesiones reservadas a futuro (aún no realizadas) dentro de un paquete. */
 export const sesionesReservadas = (db: DB, paqueteId: string, servicioId: string) =>
-  db.turnos.filter(
-    (t) => t.paqueteId === paqueteId && t.servicioId === servicioId &&
-      (t.estado === 'reservado' || t.estado === 'confirmado'),
-  )
+  grupo(db.turnos, 'paqueteId', paqueteId)
+    .filter((t) => t.servicioId === servicioId && (t.estado === 'reservado' || t.estado === 'confirmado'))
 
 export const resumenPaquete = (db: DB, p: Paquete) => {
   const items = p.items.map((it) => {
@@ -144,13 +160,12 @@ export const resumenPaquete = (db: DB, p: Paquete) => {
 
 /** Paquetes activos de un cliente que incluyen el servicio y tienen sesiones libres. */
 export const paquetesDisponibles = (db: DB, clienteId: string, servicioId: string, turnoId?: string) =>
-  db.paquetes.filter((p) => {
-    if (p.clienteId !== clienteId || p.cerrado) return false
+  grupo(db.paquetes, 'clienteId', clienteId).filter((p) => {
+    if (p.cerrado) return false
     const it = p.items.find((i) => i.servicioId === servicioId)
     if (!it) return false
-    const ocupadas = db.turnos.filter(
-      (t) => t.id !== turnoId && t.paqueteId === p.id && t.servicioId === servicioId &&
-        t.estado !== 'cancelado' && t.estado !== 'ausente',
+    const ocupadas = grupo(db.turnos, 'paqueteId', p.id).filter(
+      (t) => t.id !== turnoId && t.servicioId === servicioId && t.estado !== 'cancelado' && t.estado !== 'ausente',
     ).length
     return ocupadas < it.sesiones
   })
@@ -167,15 +182,14 @@ export interface Deuda {
  * (negativo si tiene plata a favor). La plata sin destino, o de más, cubre primero la deuda más vieja.
  */
 export const cuentaCliente = (db: DB, clienteId: string) => {
-  const turnos = db.turnos.filter((t) => t.clienteId === clienteId && !t.paqueteId)
+  const turnos = grupo(db.turnos, 'clienteId', clienteId).filter((t) => !t.paqueteId)
   const deudas: Deuda[] = [
-    ...db.paquetes.filter((p) => p.clienteId === clienteId).map((p) => ({ paqueteId: p.id, fecha: p.fecha, monto: p.precio })),
+    ...grupo(db.paquetes, 'clienteId', clienteId).map((p) => ({ paqueteId: p.id, fecha: p.fecha, monto: p.precio })),
     ...turnos.filter((t) => t.estado === 'asistio').map((t) => ({ turnoId: t.id, fecha: t.fecha, monto: t.precio || 0 })),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha))
 
   let favor = 0
-  for (const p of db.pagos) {
-    if (p.clienteId !== clienteId) continue
+  for (const p of grupo(db.pagos, 'clienteId', clienteId)) {
     const d = deudas.find((x) => (p.paqueteId ? x.paqueteId === p.paqueteId : !!p.turnoId && x.turnoId === p.turnoId))
     if (d) d.monto -= p.monto
     // la seña de un turno que todavía no se hizo queda guardada para ese turno
@@ -191,6 +205,14 @@ export const cuentaCliente = (db: DB, clienteId: string) => {
   return { deudas: pendientes, saldo: pendientes.reduce((a, d) => a + d.monto, 0) - favor }
 }
 
+/** De qué es una deuda o un pago: "Paquete del 24/11/2026", "HIFU del 03/12/2026" o "A cuenta". */
+export const conceptoPago = (db: DB, x: { paqueteId?: string; turnoId?: string }) => {
+  const p = db.paquetes.find((y) => y.id === x.paqueteId)
+  if (p) return `Paquete del ${fmtFecha(p.fecha)}`
+  const t = db.turnos.find((y) => y.id === x.turnoId)
+  return t ? `${db.servicios.find((s) => s.id === t.servicioId)?.nombre ?? 'Turno'} del ${fmtFecha(t.fecha)}` : 'A cuenta'
+}
+
 export const saldoCliente = (db: DB, clienteId: string) => cuentaCliente(db, clienteId).saldo
 
 /** Lo que falta pagar de un turno ya hecho o, si es parte de un paquete, de ese paquete. */
@@ -203,11 +225,11 @@ export const deudores = (db: DB) =>
   db.clientes.map((c) => ({ c, saldo: saldoCliente(db, c.id) })).filter((x) => x.saldo > 0).sort((a, b) => b.saldo - a.saldo)
 
 /** Turno que se superpone en el mismo consultorio (o con la misma profesional). */
-export const conflicto = (db: DB, t: Turno) => {
+export const conflicto = (db: DB, t: Pick<Turno, 'id' | 'fecha' | 'hora' | 'duracion' | 'consultorio' | 'profesional'>) => {
   const ini = toMin(t.hora)
   const fin = ini + t.duracion
-  return db.turnos.find((o) => {
-    if (o.id === t.id || o.fecha !== t.fecha || o.estado === 'cancelado') return false
+  return grupo(db.turnos, 'fecha', t.fecha).find((o) => {
+    if (o.id === t.id || o.estado === 'cancelado') return false
     const mismoLugar = o.consultorio === t.consultorio
     const mismaProf = !!t.profesional && !!o.profesional &&
       o.profesional.trim().toLowerCase() === t.profesional.trim().toLowerCase()
@@ -215,4 +237,23 @@ export const conflicto = (db: DB, t: Turno) => {
     const oi = toMin(o.hora)
     return ini < oi + o.duracion && oi < fin
   })
+}
+
+/** Primer horario libre de ese día. Si es hoy y ya no queda lugar, busca en los próximos días de atención. */
+export const proximoLibre = (db: DB, fecha: string) => {
+  const { dias, horaInicio, horaFin, intervalo, consultorios } = db.config
+  const d = new Date()
+  const ahora = d.getHours() * 60 + d.getMinutes()
+  for (let i = 0; i < (fecha === hoy() ? 15 : 1); i++) {
+    const f = addDays(fecha, i)
+    if (fecha === hoy() && !dias.includes(parseISO(f).getDay())) continue
+    for (let m = horaInicio * 60; m < horaFin * 60; m += intervalo) {
+      if (f === hoy() && m < ahora) continue
+      for (let c = 1; c <= consultorios.length; c++) {
+        const t = { id: '', fecha: f, hora: fromMin(m), consultorio: c, duracion: intervalo }
+        if (!conflicto(db, t)) return { fecha: f, hora: t.hora, consultorio: c }
+      }
+    }
+  }
+  return { fecha, hora: fromMin(horaInicio * 60), consultorio: 1 }
 }

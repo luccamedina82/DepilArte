@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { confirmar, informar } from './components/Dialogos'
-import { recibir, seed, setDB, usarNube } from './store'
+import { getDB, recibir, seed, setDB, usarNube } from './store'
 import type { Config, DB } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -57,6 +57,7 @@ const aplicar = (db: DB, filas: Fila[]): DB => {
 
 let pendientes = new Map<string, Fila>()
 let dondePendientes = ''
+let usuarioActual = ''
 
 // ponytail: una sola copia por usuario; dos pestañas sin conexión a la vez se pisan.
 const recordarPendientes = () => {
@@ -70,6 +71,42 @@ const anotar = (antes: DB, ahora: DB) => {
   for (const f of cambios(antes, ahora)) pendientes.set(claveDe(f), f)
   recordarPendientes()
   programar(600)
+}
+
+// ---------- copia en el dispositivo: al abrir se baja solo lo nuevo ----------
+
+const COPIA = 'depilarte-copia-1' // cambiar el número si cambia la forma de los datos
+const DIA_MS = 86_400_000
+interface Copia { ultimo: number; completa: number; db: DB }
+
+let completa = 0 // cuándo se bajó todo por última vez
+let copiado: DB | null = null
+let copiadoEn = 0
+
+const leerCopia = async (usuario: string): Promise<Copia | null> => {
+  try {
+    const r = await (await caches.open(COPIA)).match(`/${usuario}`)
+    const copia = r ? await r.json() as Copia : null
+    // una vez por semana se baja todo de nuevo, por si algo quedó distinto
+    return copia && Date.now() - copia.completa < 7 * DIA_MS ? copia : null
+  } catch { return null }
+}
+
+/** Solo se copia lo que ya está en la nube; los cambios sin enviar se guardan aparte. */
+const guardarCopia = async () => {
+  const db = getDB()
+  if (!usuarioActual || pendientes.size || db === copiado || (!document.hidden && Date.now() - copiadoEn < 5 * 60_000)) return
+  copiado = db
+  copiadoEn = Date.now()
+  try {
+    await (await caches.open(COPIA)).put(`/${usuarioActual}`, new Response(JSON.stringify({ ultimo, completa, db } satisfies Copia)))
+  } catch { /* sin espacio o sin permiso: la próxima vez se baja todo */ }
+}
+
+/** Al cerrar sesión no quedan datos de clientes en el dispositivo. */
+export const borrarCopia = async () => {
+  usuarioActual = ''
+  try { await caches.delete(COPIA) } catch { /* no había copia */ }
 }
 
 // ---------- sincronización: primero enviar, después traer, nunca a la vez ----------
@@ -127,6 +164,7 @@ const sincronizar = () =>
       await enviar()
       const filas = await traer()
       if (filas.length) recibir((db) => aplicar(db, filas))
+      void guardarCopia()
     } catch (e) {
       console.error('No se pudo sincronizar', e)
       fallo = true
@@ -152,7 +190,7 @@ const cargar = async (usuario: string): Promise<'listo' | 'sin-permiso'> => {
   const { data, error } = await supabase!.from('miembros').select('user_id').eq('user_id', usuario)
     .abortSignal(AbortSignal.timeout(20_000))
   if (error) throw error
-  if (!data.length) return 'sin-permiso'
+  if (!data.length) { await borrarCopia(); return 'sin-permiso' }
 
   dondePendientes = `depilarte-pendientes-${usuario}`
   try {
@@ -160,15 +198,20 @@ const cargar = async (usuario: string): Promise<'listo' | 'sin-permiso'> => {
     pendientes = new Map(previos.map((f) => [claveDe(f), f]))
   } catch { /* copia ilegible: se sigue con lo que hay en la nube */ }
 
+  usuarioActual = usuario
+  const copia = await leerCopia(usuario)
   vistos.clear()
-  ultimo = 0
+  ultimo = copia ? copia.ultimo - DIA_MS : 0 // un día de margen: repetir filas no cambia nada
+  completa = copia?.completa ?? Date.now()
   const filas = await traer()
+  ultimo = Math.max(ultimo, copia?.ultimo ?? 0)
   const inicial = seed()
-  const vacia = { ...inicial, servicios: [] }
-  usarNube(aplicar(vacia, [...filas, ...pendientes.values()]), anotar)
+  const base = copia?.db ?? { ...inicial, servicios: [] }
+  usarNube(aplicar(base, [...filas, ...pendientes.values()]), anotar)
   // primera vez: la nube no tiene nada, se cargan los servicios y la configuración iniciales
-  if (!filas.length && !pendientes.size) setDB(() => ({ ...inicial, config: { ...inicial.config } }))
+  if (!copia && !filas.length && !pendientes.size) setDB(() => ({ ...inicial, config: { ...inicial.config } }))
 
+  void guardarCopia()
   programar(pendientes.size ? 0 : ESPERA_MS)
   // al volver a la app trae lo nuevo; al salir manda lo que falte
   document.addEventListener('visibilitychange', () => programar(0))

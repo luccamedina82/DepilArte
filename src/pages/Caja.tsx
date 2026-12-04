@@ -55,11 +55,11 @@ export default function Caja() {
       <div className="toolbar">
         <div className="seg compact">
           {(['dia', 'semana', 'mes'] as Rango[]).map((r) => (
-            <button key={r} className={rango === r ? 'on' : ''} onClick={() => setRango(r)}>{r === 'dia' ? 'Día' : r === 'semana' ? 'Semana' : 'Mes'}</button>
+            <button key={r} className={rango === r ? 'on' : ''} aria-pressed={rango === r} onClick={() => setRango(r)}>{r === 'dia' ? 'Día' : r === 'semana' ? 'Semana' : 'Mes'}</button>
           ))}
         </div>
         <button className="btn ghost small" onClick={() => mover(-1)} aria-label="Anterior"><ChevronLeft size={20} aria-hidden /></button>
-        <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        <input type="date" aria-label="Fecha" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
         <button className="btn ghost small" onClick={() => mover(1)} aria-label="Siguiente"><ChevronRight size={20} aria-hidden /></button>
       </div>
 
@@ -94,11 +94,11 @@ export default function Caja() {
         <div className="card">
           <h3>Gastos</h3>
           <p className="muted small">Alquiler de máquina, pago a operadora, insumos, etc.</p>
-          <div className="row tight">
-            <input placeholder="Concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} list="conceptos" />
-            <input className="num" type="number" placeholder="Monto" value={monto} onChange={(e) => setMonto(e.target.value)} />
-            <button className="btn small" onClick={agregarGasto}>Agregar</button>
-          </div>
+          <form className="row tight" onSubmit={(e) => { e.preventDefault(); agregarGasto() }}>
+            <input aria-label="Concepto del gasto" placeholder="Concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} list="conceptos" />
+            <input className="num" type="number" aria-label="Monto del gasto" placeholder="Monto" value={monto} onChange={(e) => setMonto(e.target.value)} />
+            <button className="btn small">Agregar</button>
+          </form>
           {error && <p className="error" role="alert">{error}</p>}
           <datalist id="conceptos">
             {[...new Set(['Alquiler máquina', 'Pago operadora', 'Insumos', ...db.gastos.map((g) => g.concepto)])].map((c) => <option key={c} value={c} />)}
@@ -109,7 +109,7 @@ export default function Caja() {
                 {rango !== 'dia' && <span>{fmtFecha(g.fecha)}</span>}
                 <span>{g.concepto}</span>
                 <strong>−{money(g.monto)}</strong>
-                <button className="icon" aria-label="Borrar gasto" onClick={() => { remove('gastos', g.id); notificar(`${g.concepto} borrado`, () => upsert('gastos', g)) }}><X size={18} aria-hidden /></button>
+                <button className="icon" aria-label={`Borrar ${g.concepto}`} onClick={() => { remove('gastos', g.id); notificar(`${g.concepto} borrado`, () => upsert('gastos', g)) }}><X size={18} aria-hidden /></button>
               </li>
             ))}
           </ul>

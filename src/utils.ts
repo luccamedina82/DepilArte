@@ -51,3 +51,10 @@ export const waLink = (telefono: string, texto: string) => {
   if (!t.startsWith('54')) t = '549' + t
   return `https://wa.me/${t}?text=${encodeURIComponent(texto)}`
 }
+
+/** Busca por nombre (sin importar acentos) o por teléfono (con o sin guiones). */
+export const coincide = (c: { nombre: string; telefono: string }, busqueda: string) => {
+  const n = norm(busqueda)
+  const numeros = n.replace(/\D/g, '')
+  return norm(c.nombre).includes(n) || (!!numeros && !/[a-z]/.test(n) && c.telefono.replace(/\D/g, '').includes(numeros))
+}

@@ -15,6 +15,8 @@ export default function Modal({ title, onClose, children, footer, cambios, error
   onGuardar?: () => void // con Enter o con el botón principal
 }) {
   const yo = useRef({})
+  const panel = useRef<HTMLDivElement>(null)
+  const previo = useRef(document.activeElement)
   const cerrar = useRef(onClose)
   cerrar.current = async () => {
     if (!cambios || await confirmar('¿Cerrar sin guardar?', { texto: 'Se pierde lo que escribiste.', si: 'Cerrar sin guardar', no: 'Seguir editando' })) onClose()
@@ -23,8 +25,21 @@ export default function Modal({ title, onClose, children, footer, cambios, error
   useEffect(() => {
     const token = yo.current
     pila.push(token)
+    if (!panel.current!.contains(document.activeElement)) panel.current!.focus()
     const on = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || pila[pila.length - 1] !== token) return
+      if (pila[pila.length - 1] !== token) return
+      if (e.key === 'Tab') {
+        // del último campo vuelve al primero, sin salir del formulario
+        const campos = [...panel.current!.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary')]
+          .filter((x) => x.offsetParent && !(x as HTMLButtonElement).disabled)
+        const borde = e.shiftKey ? campos[0] : campos[campos.length - 1]
+        const foco = document.activeElement
+        if (foco === borde || foco === panel.current && e.shiftKey || !panel.current!.contains(foco)) {
+          e.preventDefault()
+          campos[e.shiftKey ? campos.length - 1 : 0]?.focus()
+        }
+      }
+      if (e.key !== 'Escape') return
       e.preventDefault() // si no, la misma tecla cierra la pregunta que se acaba de abrir
       cerrar.current()
     }
@@ -32,6 +47,10 @@ export default function Modal({ title, onClose, children, footer, cambios, error
     return () => {
       window.removeEventListener('keydown', on)
       pila.splice(pila.indexOf(token), 1)
+      // al cerrar, el foco vuelve a donde estaba
+      setTimeout(() => {
+        if (document.activeElement === document.body && previo.current instanceof HTMLElement) previo.current.focus({ preventScroll: true })
+      })
     }
   }, [])
 
@@ -45,7 +64,7 @@ export default function Modal({ title, onClose, children, footer, cambios, error
 
   return (
     <div className="overlay">
-      <div className="modal" role="dialog" aria-label={title}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon" onClick={() => cerrar.current()} aria-label="Cerrar"><X size={18} aria-hidden /></button>

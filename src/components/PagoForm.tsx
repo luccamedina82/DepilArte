@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import Modal from './Modal'
-import { cuentaCliente, upsert, useDB } from '../store'
+import { conceptoPago, cuentaCliente, upsert, useDB } from '../store'
 import type { MedioPago } from '../types'
-import { fmtFecha, hoy, money, uid } from '../utils'
+import { hoy, money, uid } from '../utils'
 
 const A_CUENTA = 'cuenta'
 
-export default function PagoForm({ clienteId, paqueteId, turnoId, onClose }: {
+export default function PagoForm({ clienteId, turnoId, onClose }: {
   clienteId: string
-  paqueteId?: string
   turnoId?: string
   onClose: () => void
 }) {
@@ -24,15 +23,11 @@ export default function PagoForm({ clienteId, paqueteId, turnoId, onClose }: {
     opciones.push({ turnoId: turno.id, fecha: turno.fecha, monto: Math.max(0, (turno.precio ?? 0) - pagado) })
   }
   const idDe = (d: (typeof opciones)[number]) => d.paqueteId ?? d.turnoId ?? ''
-  const nombreDe = (d: (typeof opciones)[number]) => {
-    const t = db.turnos.find((x) => x.id === d.turnoId)
-    const que = d.paqueteId ? 'Paquete' : db.servicios.find((s) => s.id === t?.servicioId)?.nombre ?? 'Turno'
-    return `${que} del ${fmtFecha(d.fecha)}${d.monto > 0 ? ` (falta ${money(d.monto)})` : ''}`
-  }
+  const nombreDe = (d: (typeof opciones)[number]) => `${conceptoPago(db, d)}${d.monto > 0 ? ` (falta ${money(d.monto)})` : ''}`
 
   const [id] = useState(uid)
   const [p, setP] = useState(() => {
-    const pedido = paqueteId ?? turno?.paqueteId ?? turnoId
+    const pedido = turno?.paqueteId ?? turnoId
     // Con varias deudas y sin saber cuál es, se elige a mano: así ninguna queda sin descontar.
     const d = opciones.find((x) => idDe(x) === pedido) ?? (opciones.length === 1 ? opciones[0] : undefined)
     return {
@@ -65,9 +60,10 @@ export default function PagoForm({ clienteId, paqueteId, turnoId, onClose }: {
     <Modal
       title={`Pago — ${cliente?.nombre ?? ''}`}
       onClose={onClose}
+      onGuardar={guardar}
       cambios={JSON.stringify(p) !== JSON.stringify(inicial)}
       error={error}
-      footer={<><span className="grow" /><button className="btn ghost" onClick={onClose}>Volver</button><button className="btn" onClick={guardar}>Guardar pago</button></>}
+      footer={<><span className="grow" /><button type="button" className="btn ghost" onClick={onClose}>Volver</button><button className="btn">Guardar pago</button></>}
     >
       <p className="muted">{saldo > 0 ? <>Debe en total <strong className="debe">{money(saldo)}</strong></> : saldo < 0 ? `Tiene ${money(-saldo)} a favor` : 'No debe nada'}</p>
       {opciones.length > 0 && (

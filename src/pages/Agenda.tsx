@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ListaTurnos from '../components/ListaTurnos'
-import TurnoForm from '../components/TurnoForm'
+import TurnoForm, { ESTADOS } from '../components/TurnoForm'
 import { useDB } from '../store'
 import type { EstadoTurno, Turno } from '../types'
 import { addDays, DIAS_CORTO, fmtFechaLarga, fromMin, hoy, lunesDe, money, parseISO, toMin } from '../utils'
@@ -43,7 +43,8 @@ export default function Agenda({ inicial }: { inicial?: string }) {
     for (let i = 0; i < 7 && !config.dias.includes(parseISO(d).getDay()); i++) d = addDays(d, 1)
     return d
   })
-  const [vista, setVista] = useState<'grilla' | 'lista'>('grilla')
+  const [celular] = useState(() => matchMedia('(max-width: 767px)').matches)
+  const [vista, setVista] = useState<'grilla' | 'lista'>(celular ? 'lista' : 'grilla')
   const [editando, setEditando] = useState<(Partial<Turno> & { fecha: string }) | null>(null)
 
   const grilla = useRef<HTMLDivElement>(null)
@@ -82,6 +83,8 @@ export default function Agenda({ inicial }: { inicial?: string }) {
   const previsto = activos.filter((t) => !t.paqueteId).reduce((a, t) => a + (t.precio || 0), 0)
   const contar = (e: EstadoTurno) => delDia.filter((t) => t.estado === e).length
 
+  const elegirFecha = <input type="date" className="date-jump" aria-label="Ir a otra fecha" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+
   return (
     <section className="agenda">
       <div className="toolbar">
@@ -100,11 +103,12 @@ export default function Agenda({ inicial }: { inicial?: string }) {
           })}
         </div>
         <button className="btn ghost small" onClick={() => setFecha(addDays(fecha, 7))} aria-label="Semana siguiente"><ChevronRight size={20} aria-hidden /></button>
-        <input type="date" className="date-jump" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        {!celular && elegirFecha}
       </div>
 
       <div className="dayhead">
         <h1>{fmtFechaLarga(fecha)}</h1>
+        {celular && elegirFecha}
         <div className="stats">
           <span>{activos.length} {activos.length === 1 ? 'turno' : 'turnos'}</span>
           <span className="st-confirmado">{contar('confirmado')} {contar('confirmado') === 1 ? 'confirmado' : 'confirmados'}</span>
@@ -114,8 +118,8 @@ export default function Agenda({ inicial }: { inicial?: string }) {
         </div>
         <span className="grow" />
         <div className="seg compact">
-          <button className={vista === 'grilla' ? 'on' : ''} onClick={() => setVista('grilla')}>Grilla</button>
-          <button className={vista === 'lista' ? 'on' : ''} onClick={() => setVista('lista')}>Lista</button>
+          <button className={vista === 'grilla' ? 'on' : ''} aria-pressed={vista === 'grilla'} onClick={() => setVista('grilla')}>Grilla</button>
+          <button className={vista === 'lista' ? 'on' : ''} aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}>Lista</button>
         </div>
         <button className="btn" onClick={() => setEditando({ fecha })}>+ Turno</button>
       </div>
@@ -135,6 +139,7 @@ export default function Agenda({ inicial }: { inicial?: string }) {
             {config.consultorios.map((_, ci) => {
               const col = delDia.filter((t) => t.consultorio === ci + 1)
               const pos = carriles(col.filter((t) => t.estado !== 'cancelado'))
+              const posCancelados = carriles(col.filter((t) => t.estado === 'cancelado'))
               return (
                 <div key={ci} className="col" style={{ height: (fin - inicio) * PX_POR_MIN }}>
                   {filas.map((m) => (
@@ -158,10 +163,11 @@ export default function Agenda({ inicial }: { inicial?: string }) {
                         className={`turno st-${t.estado} ${t.duracion < 30 ? 'corto' : ''}`}
                         style={{
                           top, height: Math.max(22, t.duracion * PX_POR_MIN - 2),
-                          left: cancel ? 0 : `${l * w}%`, width: `calc(${w}% - 4px)`,
+                          // el cancelado queda angosto, a la derecha, para poder dar otro turno en ese hueco
+                          ...(cancel ? { right: (posCancelados.get(t.id)?.lane ?? 0) * 30 } : { left: `${l * w}%`, width: `calc(${w}% - 4px)` }),
                         }}
                         onClick={() => setEditando(t)}
-                        title={`${t.hora} ${cliente(t.clienteId)?.nombre ?? ''} — ${servicio(t.servicioId)?.nombre ?? ''}`}
+                        title={`${t.hora} ${cliente(t.clienteId)?.nombre ?? ''} — ${servicio(t.servicioId)?.nombre ?? ''} (${ESTADOS.find((e) => e.id === t.estado)?.label})`}
                       >
                         <span className="t-n"><span className="t-h">{t.hora}</span> {cliente(t.clienteId)?.nombre ?? '¿?'}</span>
                         <span className="t-s">{servicio(t.servicioId)?.nombre}{t.profesional ? ` · ${t.profesional}` : ''}</span>

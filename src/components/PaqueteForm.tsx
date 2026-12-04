@@ -51,20 +51,21 @@ export default function PaqueteForm({ clienteId, inicial, onClose }: {
     <Modal
       title={inicial ? 'Editar paquete' : 'Nuevo paquete'}
       onClose={onClose}
+      onGuardar={guardar}
       cambios={p !== original}
       error={error}
       footer={<>
-        {inicial && <button className="btn ghost danger" onClick={borrar}>Borrar</button>}
+        {inicial && <button type="button" className="btn ghost danger" onClick={borrar}>Borrar</button>}
         <span className="grow" />
-        <button className="btn ghost" onClick={onClose}>Cancelar</button>
-        <button className="btn" onClick={guardar}>Guardar</button>
+        <button type="button" className="btn ghost" onClick={onClose}>Cancelar</button>
+        <button className="btn">Guardar</button>
       </>}
     >
       <div className="field">
         <span>Sesiones incluidas</span>
         {p.items.map((it, i) => (
           <div className="row tight" key={i}>
-            <select value={it.servicioId} onChange={(e) => setItem(i, { servicioId: e.target.value })}>
+            <select aria-label="Servicio" value={it.servicioId} onChange={(e) => setItem(i, { servicioId: e.target.value })}>
               {servicios.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
             </select>
             <input className="num" type="number" min={1} value={it.sesiones} onChange={(e) => setItem(i, { sesiones: Number(e.target.value) })} aria-label="Cantidad de sesiones" />
