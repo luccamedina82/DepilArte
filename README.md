@@ -25,22 +25,34 @@ npm run build    # genera dist/ (sitio estático)
 
 ## Limitaciones conocidas (a propósito, para el MVP)
 
-- **Los datos se guardan en el navegador** (localStorage) del dispositivo donde se usa. Por ahora no se sincronizan entre el celular y la compu. Hay que descargar el backup seguido desde Ajustes.
-- No hay usuarios ni contraseñas.
+- Todas las personas con acceso ven todo (clientes, notas y caja). No hay roles.
+- Si dos personas editan lo mismo a la vez, queda el último cambio.
+- El plan gratuito de Supabase no hace copias de seguridad: hay que descargar el backup desde Ajustes.
 - No hay recordatorios automáticos; el botón de WhatsApp abre el chat con el mensaje armado.
 - No se importan las planillas viejas (hay que cargar los clientes a mano o al dar turnos).
 
-## Próximo paso sugerido
+## Ponerlo en internet
 
-Pasar los datos a una base en la nube (por ejemplo Supabase o Neon) con login, para usarlo desde varios dispositivos. El modelo de datos de `src/types.ts` ya está pensado para eso.
+Datos y usuarios en **Supabase**, la página en **Cloudflare Pages**.
+
+1. **Supabase**: crear un proyecto.
+   - En Authentication, desactivar el registro de usuarios nuevos ("Allow new users to sign up").
+   - En SQL Editor, pegar y ejecutar [supabase/esquema.sql](supabase/esquema.sql).
+   - En Authentication → Users, crear el usuario (email y contraseña). Después darle permiso con la última línea de ese archivo.
+   - Copiar la URL del proyecto y la clave *publishable* (nunca la *secret*).
+2. **Cloudflare Pages**: conectar este repositorio. Comando `npm run build`, carpeta `dist`, y las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY`.
+3. **GitHub** → Settings → Secrets and variables → Actions → **Variables**: crear `SUPABASE_URL` y `SUPABASE_KEY` con los mismos valores. Con eso, una tarea diaria consulta la base para que Supabase no la pause.
+
+Para usar la nube también en tu compu, copiar `.env.example` como `.env.local` y completarlo. Sin ese archivo, `npm run dev` guarda los datos solo en el navegador.
 
 ## Estructura
 
 ```
 src/
   types.ts        modelo de datos
-  store.ts        estado + persistencia + reglas (saldos, sesiones, superposiciones)
+  store.ts        estado + reglas (saldos, sesiones, superposiciones)
+  sync.ts         guardado en la nube (Supabase)
   utils.ts        fechas, moneda, link de WhatsApp
   pages/          Agenda, Jornadas (depilación y nutricionista), Clientes, Caja, Servicios, Ajustes
-  components/     Modal, ClientePicker, TurnoForm, PaqueteForm, PagoForm
+  components/     Acceso (login), Modal, ClientePicker, TurnoForm, PaqueteForm, PagoForm
 ```

@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import type { Cliente, DB, Paquete, Servicio, Turno } from './types'
-import { hoy, toMin, uid } from './utils'
+import { hoy, norm, toMin, uid } from './utils'
 
 const KEY = 'depilarte-db-v1'
 
 // Precios de promos tomados de la planilla de depilación (jueves 12 de marzo).
 // El resto queda en $0 hasta que la dueña cargue los precios vigentes.
 const servicioSeed = (nombre: string, categoria: string, duracion: number, precio = 0): Servicio => ({
-  id: uid(), nombre, categoria, duracion, precio, activo: true,
+  // id fijo: si dos dispositivos cargan los servicios iniciales, no se duplican
+  id: norm(nombre).replace(/[^a-z0-9]+/g, '-'), nombre, categoria, duracion, precio, activo: true,
 })
 
 export const seed = (): DB => ({
@@ -65,10 +66,25 @@ const listeners = new Set<() => void>()
 
 export const getDB = () => state
 
-export const setDB = (fn: (db: DB) => DB) => {
+type Guardar = (antes: DB, ahora: DB) => void
+let guardar: Guardar = (_, db) => localStorage.setItem(KEY, JSON.stringify(db))
+
+/** Cambia los datos sin guardarlos (para lo que llega de la nube). */
+export const recibir = (fn: (db: DB) => DB) => {
   state = fn(state)
-  localStorage.setItem(KEY, JSON.stringify(state))
   listeners.forEach((l) => l())
+}
+
+export const setDB = (fn: (db: DB) => DB) => {
+  const antes = state
+  recibir(fn)
+  guardar(antes, state)
+}
+
+/** Pasa a guardar en la nube en vez de en este navegador. */
+export const usarNube = (db: DB, fn: Guardar) => {
+  guardar = fn
+  recibir(() => db)
 }
 
 export const replaceDB = (db: DB) => setDB(() => migrar(db))

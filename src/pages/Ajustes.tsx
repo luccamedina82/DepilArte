@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { getDB, replaceDB, seed, setDB, useDB } from '../store'
+import { enNube, salir } from '../sync'
 import type { Config, DB } from '../types'
 import { DIAS, hoy } from '../utils'
 
@@ -31,7 +32,7 @@ export default function Ajustes() {
   }
 
   const reiniciar = () => {
-    if (confirm('Esto BORRA todos los clientes, turnos, paquetes y pagos de este dispositivo. No se puede deshacer. ¿Seguir?') &&
+    if (confirm(`Esto BORRA todos los clientes, turnos, paquetes y pagos${enNube ? ' en TODOS los dispositivos' : ' de este dispositivo'}. No se puede deshacer. ¿Seguir?`) &&
       prompt('Escribí BORRAR para confirmar') === 'BORRAR') {
       replaceDB(seed())
     }
@@ -82,7 +83,9 @@ export default function Ajustes() {
 
         <div className="card">
           <h3>Copia de seguridad</h3>
-          <p className="muted">Por ahora los datos se guardan <strong>solo en este dispositivo</strong> (en el navegador). Descargá una copia seguido.</p>
+          {enNube
+            ? <p className="muted">Los datos se guardan en la nube y se ven en todos tus dispositivos. Igual conviene descargar una copia cada semana.</p>
+            : <p className="muted">Los datos se guardan <strong>solo en este dispositivo</strong> (en el navegador). Descargá una copia seguido.</p>}
           <div className="actions">
             <button className="btn" onClick={exportar}>Descargar backup</button>
             <label className="btn ghost">
@@ -93,6 +96,13 @@ export default function Ajustes() {
           <hr />
           <button className="link danger" onClick={reiniciar}>Borrar todos los datos</button>
         </div>
+
+        {enNube && (
+          <div className="card">
+            <h3>Sesión</h3>
+            <button className="btn ghost" onClick={salir}>Cerrar sesión</button>
+          </div>
+        )}
       </div>
     </section>
   )

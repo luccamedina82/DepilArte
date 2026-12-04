@@ -359,3 +359,14 @@ p.small { font-size: .9rem; margin-top: -.4rem; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Inicio de sesión y aviso de conexión */
+.acceso { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
+.acceso .card { width: 100%; max-width: 24rem; padding: 1.75rem; }
+.acceso h1 { margin: 0 0 1.25rem; color: var(--brand); }
+.acceso form .btn { width: 100%; justify-content: center; }
+.acceso .error { color: var(--danger); margin: 0 0 .9rem; }
+.sin-conexion {
+  position: fixed; inset: auto 1rem 1rem; margin-inline: auto; width: fit-content; z-index: 100;
+  padding: .7rem 1rem; border-radius: var(--r); background: var(--ink); color: #fff; pointer-events: none;
+}

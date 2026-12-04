@@ -1,0 +1,23 @@
+name: Mantener activa la base
+
+# Supabase pausa los proyectos gratuitos tras una semana sin uso.
+on:
+  schedule:
+    - cron: '17 11 * * *' # todos los días, 8:17 de Argentina
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  latido:
+    if: vars.SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la base
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_KEY }}
+        run: |
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            -X POST "$URL/rest/v1/rpc/latido" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
