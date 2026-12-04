@@ -38,6 +38,7 @@ export default function ServicioPicker({ clienteId, value, prefijo = '', onChang
 
   return (
     <div className="servicios">
+      {dePaquete.length + otros.length === 0 && <p>Todavía no hay servicios. Primero cargalos en la sección <a href="#servicios">Servicios</a>.</p>}
       {dePaquete.length > 0 && (
         <div>
           <p>De su paquete</p>

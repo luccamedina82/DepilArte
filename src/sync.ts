@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { confirmar, informar } from './components/Dialogos'
+import { enPrueba } from './prueba'
 import { getDB, recibir, seed, setDB, usarNube } from './store'
 import type { Config, DB } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const clave = import.meta.env.VITE_SUPABASE_KEY
-export const supabase = url && clave ? createClient(url, clave) : null
+export const supabase = url && clave && !enPrueba ? createClient(url, clave) : null
 export const enNube = !!supabase
 
 const LISTAS = ['clientes', 'servicios', 'paquetes', 'turnos', 'pagos', 'gastos'] as const

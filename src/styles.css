@@ -364,6 +364,12 @@ body:has(.overlay) .notificacion { display: none; } /* taparía el botón Guarda
 .balance thead th { color: var(--muted); font-size: .875rem; padding-top: 0; }
 .balance tbody tr { border-top: 1px solid var(--line); }
 
+/* ---------- modo de prueba ---------- */
+.prueba { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between; margin: 0 0 .9rem; padding: .5rem .9rem; border-radius: var(--r-control); background: var(--st-confirmado); color: var(--st-confirmado-ink); font-size: .95rem; }
+.prueba .link { color: inherit; font-weight: 650; text-decoration: underline; }
+.main:has(.prueba) .agenda { height: auto; }
+.main:has(.prueba) .agenda .grid-wrap { max-height: calc(100dvh - 15rem); }
+
 /* ---------- celular ---------- */
 @media (max-width: 767px) {
   .top { position: fixed; inset: auto 0 0; padding: 0; border: 0; }

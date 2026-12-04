@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { getDB, replaceDB, seed, setDB, useDB } from '../store'
 import { confirmar, informar, notificar } from '../components/Dialogos'
+import { enPrueba, vacia } from '../prueba'
 import { enNube, salir } from '../sync'
 import type { Config, DB } from '../types'
 import { DIAS, hoy } from '../utils'
@@ -48,7 +49,7 @@ export default function Ajustes() {
       texto: `Se borran los clientes, turnos, paquetes y pagos ${enNube ? 'en todos los dispositivos' : 'de este dispositivo'}. No se puede deshacer.`,
       si: 'Borrar todo', peligro: true, escribir: 'BORRAR',
     })) {
-      replaceDB(seed())
+      replaceDB(enPrueba ? vacia() : seed())
     }
   }
 

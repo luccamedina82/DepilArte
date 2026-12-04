@@ -7,6 +7,7 @@ import Clientes from './pages/Clientes'
 import Servicios from './pages/Servicios'
 import Caja from './pages/Caja'
 import Ajustes from './pages/Ajustes'
+import { enPrueba, salirDePrueba } from './prueba'
 import { useDB } from './store'
 
 const TABS = [
@@ -81,6 +82,7 @@ export default function App() {
         </nav>
       </header>
       <main className="main">
+        {enPrueba && <p className="prueba"><span>Modo de prueba: lo que cargues queda solo en este dispositivo.</span><button className="link" onClick={salirDePrueba}>Salir</button></p>}
         {ruta.tab === 'inicio' && <Inicio />}
         {ruta.tab === 'agenda' && <Agenda key={ruta.param} inicial={ruta.param} />}
         {ruta.tab === 'depilacion' && <Jornadas key="depilacion" titulo="Depilación definitiva" prefijo="depil" />}

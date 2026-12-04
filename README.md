@@ -47,6 +47,10 @@ Datos y usuarios en **Supabase**, la página en **Cloudflare Pages**.
 
 Para usar la nube también en tu compu, copiar `.env.example` como `.env.local` y completarlo. Sin ese archivo, `npm run dev` guarda los datos solo en el navegador.
 
+## Modo de prueba
+
+En el login, usuario `admin` y contraseña `admin` abren la app vacía. Lo que se carga queda solo en ese navegador y nunca llega a la base real.
+
 ## Estructura
 
 ```
@@ -54,6 +58,7 @@ src/
   types.ts        modelo de datos
   store.ts        estado + reglas (saldos, sesiones, superposiciones)
   sync.ts         guardado en la nube (Supabase)
+  prueba.ts       modo de prueba (admin / admin), sin conexión a la base
   utils.ts        fechas, moneda, link de WhatsApp
   pages/          Inicio, Agenda, Jornadas (depilación y nutricionista), Clientes, Ficha, Caja, Servicios, Ajustes
   components/     Acceso (login), Dialogos (preguntas y avisos), Modal, ListaTurnos, Cobro, ClientePicker, ClienteForm, ServicioPicker, ServicioForm, TurnoForm, PaqueteForm, PagoForm

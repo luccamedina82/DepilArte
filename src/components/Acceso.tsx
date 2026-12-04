@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { enPrueba, entrarAPrueba, esClaveDePrueba } from '../prueba'
 import { borrarCopia, iniciar, salir, supabase, useProblemaDeConexion } from '../sync'
 
 type Paso = 'cargando' | 'login' | 'sin-permiso' | 'error' | 'listo'
 
 /** Muestra la app solo a quien inició sesión y tiene permiso. */
 export default function Acceso({ children }: { children: ReactNode }) {
+  if (enPrueba) return children
   if (supabase) return <ConSesion>{children}</ConSesion>
   // Sin base configurada se guarda en el navegador, pero solo en desarrollo:
   // publicado así, parecería que los datos están en la nube y no lo estarían.
@@ -64,16 +66,17 @@ function Login() {
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault()
+    if (esClaveDePrueba(email, contrasena)) return entrarAPrueba()
     setEnviando(true)
     setError('')
     const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password: contrasena })
     setEnviando(false)
-    if (error) setError(error.code === 'invalid_credentials' ? 'El email o la contraseña no son correctos.' : 'No se pudo entrar. Revisá la conexión y probá de nuevo.')
+    if (error) setError(error.code === 'invalid_credentials' ? 'El usuario o la contraseña no son correctos.' : 'No se pudo entrar. Revisá la conexión y probá de nuevo.')
   }
 
   return (
     <form onSubmit={entrar}>
-      <label className="field"><span>Email</span><input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="field"><span>Usuario o email</span><input inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className="field"><span>Contraseña</span><input type="password" autoComplete="current-password" required value={contrasena} onChange={(e) => setContrasena(e.target.value)} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
