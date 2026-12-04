@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Modal from './Modal'
 import { remove, upsert, useDB } from '../store'
 import type { Paquete, PaqueteItem } from '../types'
@@ -15,6 +15,9 @@ export default function PaqueteForm({ clienteId, inicial, onClose }: {
   const [p, setP] = useState<Paquete>(inicial ?? {
     id: uid(), clienteId, fecha: hoy(), items: [{ servicioId: servicios[0]?.id ?? '', sesiones: 4 }], precio: 0,
   })
+  const [original] = useState(p)
+  const [error, setError] = useState('')
+  useEffect(() => setError(''), [p])
   const [precioTocado, setPrecioTocado] = useState(!!inicial)
 
   const sugerido = p.items.reduce((a, it) => a + (db.servicios.find((s) => s.id === it.servicioId)?.precio ?? 0) * it.sesiones, 0)
@@ -26,8 +29,13 @@ export default function PaqueteForm({ clienteId, inicial, onClose }: {
     setItems(p.items.map((it, j) => (j === i ? { ...it, ...patch } : it)))
 
   const guardar = () => {
-    const items = p.items.filter((it) => it.servicioId && it.sesiones > 0)
-    if (items.length === 0) return
+    // Un renglón por servicio: si se repite, se suman (cada asistencia descuenta una sola sesión).
+    const sesiones = new Map<string, number>()
+    for (const it of p.items) {
+      if (it.servicioId && it.sesiones > 0) sesiones.set(it.servicioId, (sesiones.get(it.servicioId) ?? 0) + it.sesiones)
+    }
+    const items = [...sesiones].map(([servicioId, n]) => ({ servicioId, sesiones: n }))
+    if (items.length === 0) return setError('Agregá al menos un servicio con sesiones.')
     upsert('paquetes', { ...p, items, precio: precioTocado ? p.precio : sugerido })
     onClose()
   }
@@ -42,6 +50,8 @@ export default function PaqueteForm({ clienteId, inicial, onClose }: {
     <Modal
       title={inicial ? 'Editar paquete' : 'Nuevo paquete'}
       onClose={onClose}
+      cambios={p !== original}
+      error={error}
       footer={<>
         {inicial && <button className="btn ghost danger" onClick={borrar}>Borrar</button>}
         <span className="grow" />

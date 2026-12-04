@@ -12,6 +12,7 @@ export default function ClientePicker({ value, onChange }: {
   const [q, setQ] = useState('')
   const [tel, setTel] = useState('')
   const [abierto, setAbierto] = useState(!actual)
+  const [esNueva, setEsNueva] = useState(false)
 
   const resultados = useMemo(() => {
     const n = norm(q)
@@ -42,8 +43,8 @@ export default function ClientePicker({ value, onChange }: {
 
   return (
     <div className="picker">
-      <input autoFocus placeholder="Buscar por nombre o teléfono…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="picker-list">
+      <input autoFocus placeholder="Buscar por nombre o teléfono…" value={q} onChange={(e) => { setQ(e.target.value); setEsNueva(false) }} />
+      <ul className={`picker-list ${q.trim() ? 'buscando' : ''}`}>
         {resultados.map((c) => (
           <li key={c.id}>
             <button type="button" onClick={() => { onChange(c.id); setAbierto(false); setQ('') }}>
@@ -53,7 +54,10 @@ export default function ClientePicker({ value, onChange }: {
         ))}
         {resultados.length === 0 && !q && <li className="muted">Todavía no hay clientes.</li>}
       </ul>
-      {q.trim() && !existeExacto && (
+      {q.trim() && !existeExacto && resultados.length > 0 && !esNueva && (
+        <button type="button" className="link" onClick={() => setEsNueva(true)}>No está en la lista: es nueva</button>
+      )}
+      {q.trim() && !existeExacto && (resultados.length === 0 || esNueva) && (
         <div className="picker-new">
           <input placeholder="Teléfono (opcional)" value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" />
           <button type="button" className="btn small" onClick={crear}>+ Nuevo: {q.trim()}</button>

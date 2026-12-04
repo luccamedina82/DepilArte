@@ -12,6 +12,7 @@ export default function Caja() {
   const [rango, setRango] = useState<Rango>('dia')
   const [concepto, setConcepto] = useState('')
   const [monto, setMonto] = useState('')
+  const [error, setError] = useState('')
 
   const [desde, hasta] = useMemo(() => {
     if (rango === 'dia') return [fecha, fecha]
@@ -44,7 +45,8 @@ export default function Caja() {
 
   const agregarGasto = () => {
     const m = Number(monto)
-    if (!concepto.trim() || !m) return
+    if (!concepto.trim() || !(m > 0)) return setError('Escribí el concepto y el monto.')
+    setError('')
     upsert('gastos', { id: uid(), fecha: rango === 'dia' ? fecha : hoy(), concepto: concepto.trim(), monto: m })
     setConcepto(''); setMonto('')
   }
@@ -100,6 +102,7 @@ export default function Caja() {
             <input className="num" type="number" placeholder="Monto" value={monto} onChange={(e) => setMonto(e.target.value)} />
             <button className="btn small" onClick={agregarGasto}>Agregar</button>
           </div>
+          {error && <p className="error" role="alert">{error}</p>}
           <datalist id="conceptos">
             {[...new Set(['Alquiler máquina', 'Pago operadora', 'Insumos', ...db.gastos.map((g) => g.concepto)])].map((c) => <option key={c} value={c} />)}
           </datalist>

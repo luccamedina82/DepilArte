@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Apple, CalendarDays, Settings, Tag, Users, Wallet, Zap } from 'lucide-react'
 import Agenda from './pages/Agenda'
 import Jornadas from './pages/Jornadas'
@@ -33,8 +33,23 @@ export default function App() {
   const db = useDB()
   const [ruta, setRuta] = useState(leerHash)
 
+  const rutaRef = useRef(ruta)
+  const alturas = useRef<Record<string, number>>({})
+  const destino = useRef(0)
+
+  useLayoutEffect(() => { window.scrollTo(0, destino.current) }, [ruta])
+
   useEffect(() => {
-    const on = () => setRuta(leerHash())
+    history.scrollRestoration = 'manual'
+    const on = () => {
+      const nueva = leerHash()
+      const anterior = rutaRef.current
+      // Las fichas abren arriba; al volver de una, la lista queda donde estaba.
+      if (!anterior.param) alturas.current[anterior.tab] = window.scrollY
+      destino.current = !nueva.param && anterior.param ? alturas.current[nueva.tab] ?? 0 : 0
+      rutaRef.current = nueva
+      setRuta(nueva)
+    }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])

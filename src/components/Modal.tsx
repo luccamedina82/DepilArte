@@ -4,15 +4,19 @@ import { useEffect, useRef, type ReactNode } from 'react'
 // Pila de modales abiertos: Escape cierra solo el de arriba.
 const pila: object[] = []
 
-export default function Modal({ title, onClose, children, footer }: {
+export default function Modal({ title, onClose, children, footer, cambios, error }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  cambios?: boolean // hay datos sin guardar: pregunta antes de cerrar
+  error?: string
 }) {
   const yo = useRef({})
   const cerrar = useRef(onClose)
-  cerrar.current = onClose
+  cerrar.current = () => {
+    if (!cambios || confirm('Hay cambios sin guardar. ¿Cerrar igual?')) onClose()
+  }
 
   useEffect(() => {
     const token = yo.current
@@ -28,13 +32,14 @@ export default function Modal({ title, onClose, children, footer }: {
   }, [])
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay">
       <div className="modal" role="dialog" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon" onClick={onClose} aria-label="Cerrar"><X size={18} aria-hidden /></button>
+          <button className="icon" onClick={() => cerrar.current()} aria-label="Cerrar"><X size={18} aria-hidden /></button>
         </div>
         <div className="modal-body">{children}</div>
+        {error && <p className="error modal-error" role="alert">{error}</p>}
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>

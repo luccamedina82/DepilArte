@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Modal from './Modal'
 import ClientePicker from './ClientePicker'
 import PagoForm from './PagoForm'
@@ -21,7 +21,7 @@ export default function TurnoForm({ inicial, onClose }: {
   const db = useDB()
   const esNuevo = !inicial.id
   const [t, setT] = useState<Turno>(() => {
-    const s = db.servicios.find((x) => x.id === inicial.servicioId) ?? db.servicios.find((x) => x.activo)
+    const s = db.servicios.find((x) => x.id === inicial.servicioId)
     return {
       id: uid(),
       clienteId: '',
@@ -35,7 +35,10 @@ export default function TurnoForm({ inicial, onClose }: {
       ...inicial,
     } as Turno
   })
+  const [guardado, setGuardado] = useState(() => JSON.stringify(t))
+  const cambios = JSON.stringify(t) !== guardado
   const [error, setError] = useState('')
+  useEffect(() => setError(''), [t])
   const [pagando, setPagando] = useState(false)
 
   const set = <K extends keyof Turno>(k: K, v: Turno[K]) => setT((x) => ({ ...x, [k]: v }))
@@ -69,18 +72,21 @@ export default function TurnoForm({ inicial, onClose }: {
     })
   }
 
+  /** Guarda el turno; devuelve false si falta algo o se arrepintió. */
   const guardar = () => {
-    if (!t.clienteId) return setError('Elegí un cliente.')
-    if (!t.servicioId) return setError('Elegí un servicio.')
+    const falta = !t.clienteId ? 'Elegí un cliente.' : !t.servicioId ? 'Elegí un servicio.'
+      : !t.fecha || !t.hora ? 'Elegí la fecha y la hora.' : !(t.duracion > 0) ? 'Escribí cuántos minutos dura.' : ''
+    if (falta) { setError(falta); return false }
     const choque = conflicto(db, t)
     if (choque) {
       const c = db.clientes.find((x) => x.id === choque.clienteId)
       const ok = confirm(`Se superpone con ${c?.nombre ?? 'otro turno'} a las ${choque.hora}. ¿Guardar igual?`)
-      if (!ok) return
+      if (!ok) return false
     }
     const limpio: Turno = { ...t, precio: t.paqueteId ? undefined : t.precio }
     upsert('turnos', limpio)
-    onClose()
+    setGuardado(JSON.stringify(t))
+    return true
   }
 
   const borrar = () => {
@@ -100,12 +106,14 @@ export default function TurnoForm({ inicial, onClose }: {
     <Modal
       title={esNuevo ? 'Nuevo turno' : 'Turno'}
       onClose={onClose}
+      cambios={cambios}
+      error={error}
       footer={
         <>
           {!esNuevo && <button className="btn ghost danger" onClick={borrar}>Borrar</button>}
           <span className="grow" />
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn" onClick={guardar}>Guardar</button>
+          <button className="btn" onClick={() => guardar() && onClose()}>Guardar</button>
         </>
       }
     >
@@ -117,13 +125,14 @@ export default function TurnoForm({ inicial, onClose }: {
       <label className="field">
         <span>Servicio</span>
         <select value={t.servicioId} onChange={(e) => elegirServicio(e.target.value)}>
+          <option value="" disabled>Elegí el servicio</option>
           {db.servicios.filter((s) => s.activo || s.id === t.servicioId).map((s) => (
             <option key={s.id} value={s.id}>{s.nombre}</option>
           ))}
         </select>
       </label>
 
-      {t.clienteId && (
+      {t.clienteId && t.servicioId && (
         <label className="field">
           <span>Paquete</span>
           <select value={t.paqueteId ?? ''} onChange={(e) => set('paqueteId', e.target.value || undefined)}>
@@ -203,8 +212,6 @@ export default function TurnoForm({ inicial, onClose }: {
         <input value={t.notas ?? ''} onChange={(e) => set('notas', e.target.value)} />
       </label>
 
-      {error && <p className="error">{error}</p>}
-
       <div className="actions">
         {cliente?.telefono && msgWA && (
           <a className="btn wa small" href={waLink(cliente.telefono, msgWA)} target="_blank" rel="noreferrer">
@@ -212,7 +219,7 @@ export default function TurnoForm({ inicial, onClose }: {
           </a>
         )}
         {!esNuevo && cliente && (
-          <button type="button" className="btn ghost small" onClick={() => setPagando(true)}>Registrar pago</button>
+          <button type="button" className="btn ghost small" onClick={() => (!cambios || guardar()) && setPagando(true)}>Registrar pago</button>
         )}
         {pagosTurno.length > 0 && (
           <small className="muted">Pagado en este turno: {money(pagosTurno.reduce((a, p) => a + p.monto, 0))}</small>
@@ -223,9 +230,6 @@ export default function TurnoForm({ inicial, onClose }: {
         <PagoForm
           clienteId={cliente.id}
           turnoId={t.id}
-          paqueteId={t.paqueteId}
-          fecha={t.fecha}
-          sugerido={t.paqueteId ? undefined : t.precio}
           onClose={() => setPagando(false)}
         />
       )}

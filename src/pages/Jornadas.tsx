@@ -30,15 +30,14 @@ export default function Jornadas({ titulo, prefijo, profesional }: {
   const asistieron = delDia.filter((t) => t.estado === 'asistio').length
   const idsDia = new Set(delDia.map((t) => t.id))
   const cobrado = db.pagos.filter((p) => p.turnoId && idsDia.has(p.turnoId)).reduce((a, p) => a + p.monto, 0)
-  const servicio = servicios.find((s) => s.activo)
+  const activosCat = servicios.filter((s) => s.activo)
 
   const nuevo = () => {
-    if (!servicio) return
     // Propone la hora en que termina el último turno de la jornada.
     const fin = Math.max(0, ...activos.map((t) => toMin(t.hora) + t.duracion))
     setEditando({
       fecha,
-      servicioId: servicio.id,
+      servicioId: activosCat.length === 1 ? activosCat[0].id : '', // con varios, se elige a mano
       hora: fin > 0 && fin < 24 * 60 ? fromMin(fin) : '09:00',
       ...(profesional ? { profesional } : {}),
     })
@@ -49,7 +48,7 @@ export default function Jornadas({ titulo, prefijo, profesional }: {
       <div className="dayhead">
         <h1>{titulo}</h1>
         <span className="grow" />
-        <button className="btn" onClick={nuevo} disabled={!servicio}>+ Turno</button>
+        <button className="btn" onClick={nuevo} disabled={activosCat.length === 0}>+ Turno</button>
       </div>
 
       <div className="toolbar">
@@ -71,7 +70,7 @@ export default function Jornadas({ titulo, prefijo, profesional }: {
         )}
       </div>
 
-      {!servicio && <p className="error">No hay servicios activos de esta categoría. Revisalos en Servicios.</p>}
+      {activosCat.length === 0 && <p className="error">No hay servicios activos de esta categoría. Revisalos en Servicios.</p>}
 
       <div className="dayhead">
         <h2>{fmtFechaLarga(fecha)}</h2>

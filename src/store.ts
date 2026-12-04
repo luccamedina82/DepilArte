@@ -138,9 +138,8 @@ export const resumenPaquete = (db: DB, p: Paquete) => {
   })
   const total = items.reduce((a, i) => a + i.sesiones, 0)
   const usadas = items.reduce((a, i) => a + i.usadas, 0)
-  const pagado = db.pagos.filter((x) => x.paqueteId === p.id).reduce((a, x) => a + x.monto, 0)
   const finalizado = p.cerrado || usadas >= total
-  return { items, total, usadas, pagado, saldo: p.precio - pagado, finalizado }
+  return { items, total, usadas, finalizado }
 }
 
 /** Paquetes activos de un cliente que incluyen el servicio y tienen sesiones libres. */
@@ -156,15 +155,43 @@ export const paquetesDisponibles = (db: DB, clienteId: string, servicioId: strin
     return ocupadas < it.sesiones
   })
 
-/** Lo que el cliente debe: paquetes + turnos sueltos realizados − pagos. */
-export const saldoCliente = (db: DB, clienteId: string) => {
-  const paquetes = db.paquetes.filter((p) => p.clienteId === clienteId).reduce((a, p) => a + p.precio, 0)
-  const sueltos = db.turnos
-    .filter((t) => t.clienteId === clienteId && !t.paqueteId && t.estado === 'asistio')
-    .reduce((a, t) => a + (t.precio || 0), 0)
-  const pagos = db.pagos.filter((p) => p.clienteId === clienteId).reduce((a, p) => a + p.monto, 0)
-  return paquetes + sueltos - pagos
+export interface Deuda {
+  paqueteId?: string
+  turnoId?: string
+  fecha: string
+  monto: number // lo que falta pagar
 }
+
+/**
+ * Qué debe un cliente, paquete por paquete y turno por turno. El saldo es siempre la suma de esas deudas
+ * (negativo si tiene plata a favor). La plata sin destino, o de más, cubre primero la deuda más vieja.
+ */
+export const cuentaCliente = (db: DB, clienteId: string) => {
+  const turnos = db.turnos.filter((t) => t.clienteId === clienteId && !t.paqueteId)
+  const deudas: Deuda[] = [
+    ...db.paquetes.filter((p) => p.clienteId === clienteId).map((p) => ({ paqueteId: p.id, fecha: p.fecha, monto: p.precio })),
+    ...turnos.filter((t) => t.estado === 'asistio').map((t) => ({ turnoId: t.id, fecha: t.fecha, monto: t.precio || 0 })),
+  ].sort((a, b) => a.fecha.localeCompare(b.fecha))
+
+  let favor = 0
+  for (const p of db.pagos) {
+    if (p.clienteId !== clienteId) continue
+    const d = deudas.find((x) => (p.paqueteId ? x.paqueteId === p.paqueteId : !!p.turnoId && x.turnoId === p.turnoId))
+    if (d) d.monto -= p.monto
+    // la seña de un turno que todavía no se hizo queda guardada para ese turno
+    else if (p.paqueteId || !turnos.some((t) => t.id === p.turnoId && (t.estado === 'reservado' || t.estado === 'confirmado'))) favor += p.monto
+  }
+  for (const d of deudas) if (d.monto < 0) { favor -= d.monto; d.monto = 0 }
+  for (const d of deudas) {
+    const cubre = Math.min(favor, d.monto)
+    d.monto -= cubre
+    favor -= cubre
+  }
+  const pendientes = deudas.filter((d) => d.monto > 0)
+  return { deudas: pendientes, saldo: pendientes.reduce((a, d) => a + d.monto, 0) - favor }
+}
+
+export const saldoCliente = (db: DB, clienteId: string) => cuentaCliente(db, clienteId).saldo
 
 /** Turno que se superpone en el mismo consultorio (o con la misma profesional). */
 export const conflicto = (db: DB, t: Turno) => {

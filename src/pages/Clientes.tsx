@@ -4,7 +4,7 @@ import { ir } from '../App'
 import PaqueteForm from '../components/PaqueteForm'
 import PagoForm from '../components/PagoForm'
 import TurnoForm, { ESTADOS } from '../components/TurnoForm'
-import { nuevoCliente, remove, resumenPaquete, saldoCliente, upsert, useDB } from '../store'
+import { nuevoCliente, remove, cuentaCliente, resumenPaquete, saldoCliente, upsert, useDB } from '../store'
 import type { Cliente, Paquete, Turno } from '../types'
 import { fmtFecha, hoy, money, norm, waLink } from '../utils'
 
@@ -63,6 +63,7 @@ function Lista() {
   const crear = () => {
     const nombre = prompt('Nombre y apellido')
     if (!nombre?.trim()) return
+    if (db.clientes.some((x) => norm(x.nombre) === norm(nombre)) && !confirm(`Ya hay un cliente que se llama ${nombre.trim()}. ¿Crear otro igual?`)) return
     const c = nuevoCliente(nombre)
     upsert('clientes', c)
     ir('clientes', c.id)
@@ -118,7 +119,7 @@ function Detalle({ id }: { id: string }) {
   const paquetes = db.paquetes.filter((p) => p.clienteId === id).sort((a, b) => b.fecha.localeCompare(a.fecha))
   const turnos = db.turnos.filter((t) => t.clienteId === id).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))
   const pagos = db.pagos.filter((p) => p.clienteId === id).sort((a, b) => b.fecha.localeCompare(a.fecha))
-  const saldo = saldoCliente(db, id)
+  const { saldo, deudas } = cuentaCliente(db, id)
   const srv = (sid: string) => db.servicios.find((s) => s.id === sid)?.nombre ?? '¿?'
 
   const borrar = () => {
@@ -158,12 +159,13 @@ function Detalle({ id }: { id: string }) {
           {paquetes.length === 0 && <p className="muted">Sin paquetes.</p>}
           {paquetes.map((p) => {
             const r = resumenPaquete(db, p)
+            const falta = deudas.find((d) => d.paqueteId === p.id)?.monto ?? 0
             return (
               <div key={p.id} className={`paquete ${r.finalizado ? 'fin' : ''}`}>
                 <div className="paq-head">
                   <button className="link" onClick={() => setPaquete(p)}>Paquete del {fmtFecha(p.fecha)}</button>
                   {r.finalizado && <span className="tag">Finalizado</span>}
-                  {p.precio > 0 && r.saldo <= 0 && <span className="tag">Pagado</span>}
+                  {p.precio > 0 && falta === 0 && <span className="tag">Pagado</span>}
                   <span className="grow" />
                   <span>{money(p.precio)}</span>
                 </div>
@@ -179,10 +181,10 @@ function Detalle({ id }: { id: string }) {
                   </div>
                 ))}
                 <div className="paq-foot">
-                  <small>Pagado {money(r.pagado)}</small>
-                  {r.saldo > 0 && <small className="debe">Falta {money(r.saldo)}</small>}
+                  <small>Pagado {money(p.precio - falta)}</small>
+                  {falta > 0 && <small className="debe">Falta {money(falta)}</small>}
                   <span className="grow" />
-                  {r.saldo > 0 && <button className="link" onClick={() => setPagando({ paqueteId: p.id })}>cobrar</button>}
+                  {falta > 0 && <button className="link" onClick={() => setPagando({ paqueteId: p.id })}>cobrar</button>}
                 </div>
                 {p.notas && <small className="muted">{p.notas}</small>}
               </div>
@@ -226,7 +228,7 @@ function Detalle({ id }: { id: string }) {
 
       {paquete && <PaqueteForm clienteId={id} inicial={paquete === 'nuevo' ? undefined : paquete} onClose={() => setPaquete(null)} />}
       {turno && <TurnoForm inicial={turno} onClose={() => setTurno(null)} />}
-      {pagando && <PagoForm clienteId={id} paqueteId={pagando.paqueteId} sugerido={pagando.paqueteId ? resumenPaquete(db, db.paquetes.find((p) => p.id === pagando.paqueteId)!).saldo : undefined} onClose={() => setPagando(null)} />}
+      {pagando && <PagoForm clienteId={id} paqueteId={pagando.paqueteId} onClose={() => setPagando(null)} />}
     </section>
   )
 }
